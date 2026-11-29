@@ -20,10 +20,7 @@ export function SecretsToolbar({
   busy = false,
 }: SecretsToolbarProps) {
   return (
-    <div
-      className="flex items-center gap-2"
-      data-slot="secrets-toolbar"
-    >
+    <div className="flex items-center gap-2" data-slot="secrets-toolbar">
       <Input
         className="min-w-0 flex-1"
         placeholder="Filter by key prefix…"
