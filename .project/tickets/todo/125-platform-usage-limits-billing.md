@@ -11,6 +11,10 @@ When an org uses the **platform's** keys (no BYOK), the deployment owner pays (y
 - Ticket **103**–**109** (integrations with `source: 'org' | 'platform'`; `ai.usage` audit entries) — done
 - Ticket **124** (plans and limits)
 
+## Related
+
+- Epic **154** — usage/billing admin surfaces and overrides should authorize via `system_admin` / `org_admin` (and permission groups if needed), not portfolio membership roles.
+
 ## Scope
 
 1. **Metering** — durable per-org counters by period for platform-sourced usage: AI tokens (input/output by model), emails sent, SMS sent, storage bytes on the platform mount. BYOK usage recorded separately (visible, not limited).

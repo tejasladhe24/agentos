@@ -11,6 +11,10 @@ Let operators decide **which extensions and features each org gets**, through na
 - Ticket **60** (durable enable-state) — done
 - Ticket **121** (tenancy presets, operators)
 
+## Related
+
+- Epic **154** / tickets **155**–**159** — plans gate **which extensions exist** for an org; permission groups gate **actions inside** those extensions. Operator/org-admin checks should use `system_admin` / `org_admin`, not portfolio roles (`reviewer`, `sales`).
+
 ## Scope
 
 1. **Plans** — operator-defined plans in config or db-store: `{ id, name, extensions: [...], limits: { seats?, storageBytes?, aiTokensPerMonth?, … } }`. Each org is assigned a plan; a default plan for new orgs (`saas` sign-up).
