@@ -1,10 +1,10 @@
-# Portfolio briefs: 5 one-stop platforms built on real business problems
+# Portfolio briefs: 6 one-stop platforms built on real business problems
 
-Five project briefs for a freelance AI full-stack and forward deployed engineer. Each starts from one painful workflow a buyer already pays to solve, then grows into a platform of connected modules on shared data, with requirements, metrics, architecture and a solo-friendly roadmap.
+Six project briefs for a freelance AI full-stack and forward deployed engineer. Each starts from one painful workflow a buyer already pays to solve, then grows into a platform of connected modules on shared data, with requirements, metrics, architecture and a solo-friendly roadmap.
 
 ## On this page
 
-- [Compare the 5 platforms](#compare-the-5-platforms)
+- [Compare the 6 platforms](#compare-the-6-platforms)
 - [The shared platform layer](#the-shared-platform-layer)
 - [1. TrustDesk (B2B SaaS trust)](#1-trustdesk-customer-trust-platform-for-b2b-saas)
 - [Building TrustDesk on agentos](#building-trustdesk-on-agentos)
@@ -16,33 +16,38 @@ Five project briefs for a freelance AI full-stack and forward deployed engineer.
 - [Building PlacementOS on agentos](#building-placementos-on-agentos)
 - [5. ChannelGuard (consumer brands)](#5-channelguard-channel-integrity-platform-for-consumer-brands)
 - [Building ChannelGuard on agentos](#building-channelguard-on-agentos)
+- [6. PMAP (B2B partner marketing)](#6-pmap-ai-native-partner-marketing-automation-platform)
+- [Building PMAP on agentos](#building-pmap-on-agentos)
+- [Batch 2 (ModelRouter → KnowledgeOS)](./portfolio-briefs-batch-2.md) — tickets **163**–**172**
 - [Cross-platform framework gaps](#cross-platform-framework-gaps)
 - [Why FDE skills are in demand](#why-fde-skills-are-in-demand)
 - [Sources](#sources)
 
-## Compare the 5 platforms
+## Compare the 6 platforms
 
-| Platform        | Buyer                | Modules  | Effort      | Order     |
-| --------------- | -------------------- | -------- | ----------- | --------- |
-| 1. TrustDesk    | B2B SaaS GRC / sales | Core + 5 | 9 to 12 wks | Start 1st |
-| 2. CloseDesk    | Bookkeeping firms    | Core + 4 | 9 to 11 wks | Start 2nd |
-| 3. VendorGate   | Property managers    | Core + 5 | 9 to 12 wks | 3rd       |
-| 4. PlacementOS  | Staffing agencies    | Core + 4 | 9 to 11 wks | 4th       |
-| 5. ChannelGuard | Consumer brands      | Core + 4 | 9 to 12 wks | 5th       |
+| Platform        | Buyer                   | Modules  | Effort       | Order     |
+| --------------- | ----------------------- | -------- | ------------ | --------- |
+| 1. TrustDesk    | B2B SaaS GRC / sales    | Core + 5 | 9 to 12 wks  | Start 1st |
+| 2. CloseDesk    | Bookkeeping firms       | Core + 4 | 9 to 11 wks  | Start 2nd |
+| 3. VendorGate   | Property managers       | Core + 5 | 9 to 12 wks  | 3rd       |
+| 4. PlacementOS  | Staffing agencies       | Core + 4 | 9 to 11 wks  | 4th       |
+| 5. ChannelGuard | Consumer brands         | Core + 4 | 9 to 12 wks  | 5th       |
+| 6. PMAP         | B2B channel / alliances | Core + 5 | 10 to 13 wks | 6th       |
 
 - **1. TrustDesk** · _High fit_ — FDE fit high: CRM, Drive, Slack and SSO integrations. Buyers pay separately for questionnaires, trust centers and vendor risk.
 - **2. CloseDesk** · _High fit_ — FDE fit high: lives inside QuickBooks/Xero. Firms pay per client or per seat for each step today.
 - **3. VendorGate** · _Medium-high_ — FDE fit medium-high: PMS and accounting sync. COI, onboarding, license and tenant tools sold separately.
 - **4. PlacementOS** · _High fit_ — FDE fit high: ATS and calendar integrations. Point tools for each step of the placement.
 - **5. ChannelGuard** · _Medium_ — FDE fit medium: mostly scraping and data. Price, review and enforcement tools sold separately.
+- **6. PMAP** · _High fit_ — FDE fit high: CRM, DAM, email/social syndication, MDF finance. Enterprises buy Impartner / Mindmatrix / Zift-class TCMA and still run co-brand + claims in email.
 
 > **Start order unchanged: 1, then 2.**
 >
-> The expansion strengthens both. TrustDesk's modules all reuse one document library and questionnaire engine, and CloseDesk's all reuse one ledger connection, so each new module is mostly new screens on existing data. Effort figures are estimates for one engineer, MVP through V2.
+> The expansion strengthens both. TrustDesk's modules all reuse one document library and questionnaire engine, and CloseDesk's all reuse one ledger connection, so each new module is mostly new screens on existing data. Effort figures are estimates for one engineer, MVP through V2. PMAP is sixth: after the channel-integrity wedge (ChannelGuard), the through-channel marketing wedge reuses partner/org tenancy, public portals, HITL, files, and AI structured output.
 
 ## The shared platform layer
 
-Build this once in V1 and reuse it across all five. It is what turns a tool into a platform clients can grow into.
+Build this once in V1 and reuse it across all six. It is what turns a tool into a platform clients can grow into.
 
 1. **Tenants and data isolation** — One Postgres schema, a tenant id on every row, row-level security policies enforced in the database.
 2. **Roles and SSO** — Role-based access per module, external users on signed expiring links, SAML/OIDC SSO through a hosted provider.
@@ -1200,9 +1205,221 @@ Demo data: books.toscrape.com and your own mock storefronts only, so no real ret
 | Daily digest email                 | New 65     | In-app view first                                 |
 | External reseller accounts         | 59, 60     | V2                                                |
 
+## 6. PMAP: AI-native Partner Marketing Automation Platform
+
+The AI-first Partner Marketing Automation Platform (PMAP) for B2B enterprises — the next generation of through-channel marketing automation (TCMA), built for global scale. Vendors that sell through VARs, MSPs, distributors, and alliances need partners to run demand gen without breaking brand rules, burning MDF, or losing lead attribution. Today that work is split across a PRM portal, a DAM, email tools, spreadsheets for MDF claims, and CRM deal registration — Impartner, Mindmatrix, Zift, and xAmplify sell pieces of this stack; channel marketers still assemble campaign kits and review co-branded assets by hand.
+
+- **Buyer:** VP / Director of Channel Marketing or Partner Marketing at a 200 to 5,000 person B2B vendor (software, hardware, industrial, cloud)
+- **Users:** Channel marketers, partner managers, brand/compliance reviewers, finance (MDF), and partner marketing users at reseller orgs (external)
+- **Current workaround:** Shared Drive of “approved” PDFs, PowerPoint co-brand by email, MDF claim forms in Excel, lead lists forwarded in CRM, no single view of which partner campaigns produced pipeline
+- **Why it falls short:** Assets go stale, partners invent off-brand copy, MDF claims lack proof of execution, and campaign → lead → deal attribution breaks across tools
+- **Core wedge:** AI campaign kit builder: vendor uploads a brief + brand kit, gets a partner-ready campaign pack (email, social, landing copy, talking points) with citations to approved assets, routes low-confidence / brand-risk items to HITL, then partners co-brand and launch from a portal
+
+### Added modules
+
+| Module                        | What it does                                                                            | Pain / demand                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Partner portal + co-brand     | Partners browse kits, apply their logo/colors within brand rules, download or publish   | Impartner and Mindmatrix sell co-branded content and campaign syndication as core TCMA; partners still wait days on creative review |
+| MDF request and claim review  | Partners request funds, upload proof; AI checks plan fit and evidence; finance approves | MDF workflows are a paid PRM/TCMA feature; claims without proof of execution are a common audit failure                             |
+| Lead capture and routing      | Co-branded landing pages capture leads and route to the right partner or vendor queue   | Through-channel lead routing is sold as part of TCMA; email handoffs lose ownership                                                 |
+| Deal registration             | Partners register opportunities with conflict checks and status                         | xAmplify and Impartner treat deal registration as a channel staple; spreadsheet registration still common at mid-market             |
+| Attribution and partner score | Tie kit launches, engagement, MDF spend, and registered deals to partner health         | Buyers pay for “marketing → revenue” views; without shared data it stays a quarterly slide deck                                     |
+
+### How the modules connect
+
+```mermaid
+flowchart LR
+  n_core["Core: AI campaign kit builder"]
+  n_portal["Partner portal + co-brand"]
+  n_mdf["MDF request / claims"]
+  n_leads["Lead capture + routing"]
+  n_deals["Deal registration"]
+  n_attr["Attribution + partner score"]
+  n_core -->|"published kits"| n_portal
+  n_portal -->|"launches"| n_leads
+  n_leads -->|"pipeline"| n_deals
+  n_portal -->|"proof of execution"| n_mdf
+  n_mdf -->|"funded campaigns"| n_core
+  n_leads -->|"engagement"| n_attr
+  n_deals -->|"won / lost"| n_attr
+  n_attr -->|"who to enable"| n_core
+```
+
+Shared data: vendor org, partner orgs/memberships, brand kits and approved assets, campaign kits and variants, launches, leads, deals, MDF budgets and claims, audit log
+
+- A brand asset is updated: open kits citing it are flagged for re-review before partners can download.
+- A partner co-brands and launches a kit: a launch record, optional landing page, and lead form are created.
+- An MDF claim is submitted with screenshots: AI scores evidence against the funded plan; low confidence goes to HITL.
+- A lead converts to a registered deal: attribution links kit → launch → lead → deal for the partner scorecard.
+
+### User stories by module
+
+- Campaign kits: as a channel marketer, I paste a brief and get a cited draft kit against our brand library; brand-risk lines go to a reviewer.
+- Portal: as a partner marketer, I pick a kit, apply my logo within allowed fields, and download or schedule email/social copy.
+- MDF: as a partner, I request funds against a kit plan; as vendor finance, I approve claims with proof attached.
+- Leads: as a partner, I see leads from my co-branded landing page; as vendor, I see unassigned overflow.
+- Deals: as a partner, I register a deal and see conflict or approval status.
+- Attribution: as a channel leader, I see which partners launch kits, spend MDF, and produce pipeline.
+
+### Non-functional requirements
+
+- Multi-tenant: vendor org owns brand and kits; partner users access via membership or signed portal links; row-level org isolation in db-store.
+- Roles via fixed `system_admin` / `org_admin` / `org_member` plus permission groups (`pmap.kits.*`, `pmap.mdf.*`, …) — not portfolio membership roles.
+- Immutable audit of kit approvals, co-brand downloads, MDF decisions, and deal registrations.
+- Brand safety: never publish uncited or off-template generative copy without HITL when confidence is low.
+- Integrations (V1/V2): CRM (Salesforce/HubSpot), email send (Resend/BYOK), asset storage (files mounts), SSO for vendor and large partners.
+- Global scale path: org-scoped data, CDN-friendly public portal pages, async kit generation jobs.
+
+### Success metrics to measure
+
+| Metric                                         | How to measure / target                       |
+| ---------------------------------------------- | --------------------------------------------- |
+| Kit sections drafted with a cited brand source | Target 70%+ on a labelled brief               |
+| Time from brief to partner-ready kit           | Baseline manual (days), target same-day draft |
+| Partner launches per published kit             | Track activation rate per quarter             |
+| MDF claims approved with proof attached        | Target most claims self-served with evidence  |
+| Leads attributed to a kit launch               | Target all portal landing leads linked        |
+
+### Architecture on your stack
+
+| Layer    | Choice                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------- |
+| Frontend | AgentOS Shell + extension iframes; public partner portal routes                               |
+| API      | Bun extensions for portal, MDF, leads, deals; Python service for kit generation               |
+| Agents   | LangGraph / structured AI: retrieve brand chunks → draft kit → cite-check → brand-risk score  |
+| Data     | db-store (org-scoped), files for assets/proof, vector-store for brand retrieval               |
+| Events   | `kit.drafted`, `kit.published`, `launch.created`, `mdf.claimed`, `hitl.resolved`              |
+| Auth     | Builtin auth; partner portal via public routes + short-lived tokens or partner org membership |
+
+### Roadmap (solo, estimates)
+
+| Phase              | What ships                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| MVP (2 to 3 weeks) | AI campaign kit builder: brief → cited drafts → HITL → publish; seed brand kit; vendor-only UI      |
+| V1 (+3 to 4 weeks) | Partner portal + co-brand personalization, public kit pages, tenants, permission groups, audit      |
+| V2 (+4 to 6 weeks) | MDF claims + AI evidence check, lead capture/routing, deal registration stub, attribution dashboard |
+
+Cut if short: Ship portal download-only (no email send) and leave CRM deal sync as a webhook stub.
+
+### Demo and case study
+
+Fictional vendor “Northwind Cloud” with three partner personas (MSP, reseller, distributor), a brand kit (logo rules, messaging pillars, banned claims), and two campaign briefs (product launch, webinar). Show draft → review → partner co-brand → fake lead → MDF claim with screenshots.
+
+## Building PMAP on agentos
+
+How PMAP maps onto the agentos repo today, following the same conventions as TrustDesk. Ports, ids and permission names are proposals; durations are estimates.
+
+```mermaid
+flowchart LR
+  n_ui["Extension UI (iframe)<br/><small>@agentos/core/client + @agentos/ui</small>"]
+  n_gw["Vite gateway<br/><small>/api/ext/#lt;id#gt;/*</small>"]
+  n_py["services/campaign-kits<br/><small>FastAPI + agentos SDK</small>"]
+  n_bun["Bun APIs<br/><small>partner-portal, mdf, …</small>"]
+  n_bi["Builtins<br/><small>db-store, files, vector-store, ai, hitl, events</small>"]
+  n_ui -->|"useHostApi"| n_gw
+  n_gw --> n_py
+  n_gw --> n_bun
+  n_py -->|"agentos.*"| n_bi
+  n_bun -->|"@agentos/core/api/*"| n_bi
+```
+
+### Module-to-agentos mapping
+
+| Module                         | Extension id   | Backend                                                                                     | Builtins used                                                       |
+| ------------------------------ | -------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| AI campaign kit builder (core) | campaign-kits  | Python service `services/campaign-kits` (ingest brand, retrieve, draft, cite-check, export) | db-store, files, vector-store, ai, hitl, events, audit, cache-store |
+| Partner portal + co-brand      | partner-portal | Bun API (kits catalog, personalization, downloads); public routes for partner links         | db-store, files, notifications, audit; public routes (72)           |
+| MDF request / claims           | mdf            | Bun API (budgets, requests, claims); calls AI for evidence scoring                          | db-store, files, hitl, events, notifications, audit                 |
+| Lead capture + routing         | leads          | Bun API (forms, routing rules)                                                              | db-store, events, notifications, audit                              |
+| Deal registration              | deals          | Bun API (register, conflict check stub)                                                     | db-store, hitl, events, audit; CRM OAuth later (78)                 |
+| Attribution + partner score    | attribution    | Bun API reading launches / leads / deals / MDF                                              | db-store, events                                                    |
+| Platform layer                 | app root       | `ui/dashboard.tsx` (open kits, partner launches, MDF queue)                                 | auth (permission groups `pmap.*`), audit, settings                  |
+
+### Repo structure
+
+```
+# agentos create examples/pmap --template with-service
+examples/pmap/
+  agentos.config.ts
+  src/env.ts
+  ui/dashboard.tsx             # Home: kits in review, partner launches, MDF queue
+  extensions/
+    campaign-kits/
+      meta.json                # api.language python -> services/campaign-kits
+      ui/page.tsx              # brief form, draft sections, review table
+      ui/sidebar.tsx           # kits list + status filters
+      agent/tools.json         # draft_kit, request_section_approval
+      agent/instructions.md
+    partner-portal/            # Bun (V1)
+    mdf/                       # Bun (V2)
+    leads/                     # Bun (V2)
+    deals/                     # Bun (V2)
+    attribution/               # Bun (V2)
+  services/
+    campaign-kits/
+      app/main.py
+      app/ingest.py            # brand PDFs/guidelines -> chunks + embeddings
+      app/graph.py             # retrieve -> draft sections -> cite-check -> risk score
+      app/export.py            # kit JSON + downloadable markdown/PDF pack
+      tests/
+```
+
+### Data model (db-store collections)
+
+```
+// orgId on every doc; vendor org owns brand; partner orgs launch kits
+brand_kits      { orgId, name, rulesJson, bannedClaims: string[], updatedAt }
+brand_assets    { orgId, title, kind: "guideline" | "logo" | "boilerplate" | "battlecard",
+                  fileKey, version, effectiveDate }
+chunks          { orgId, assetId, text, embeddingRef }
+campaign_kits   { orgId, title, brief, status: "drafting" | "in_review" | "published" | "archived",
+                  counts: { sections, cited, needsReview }, createdBy }
+kit_sections    { orgId, kitId, kind: "email" | "social" | "landing" | "talk_track",
+                  title, body, status: "draft" | "needs_review" | "approved",
+                  confidence, citations: [{ chunkId, quote }], approvalId }
+partners        { orgId, name, tier, region, portalTokenHash }
+launches        { orgId, kitId, partnerId, cobrandJson, launchedAt, channel }
+leads           { orgId, launchId, partnerId, email, company, status, routedAt }   // V2
+mdf_requests    { orgId, partnerId, kitId, amount, currency, status }             // V2
+mdf_claims      { orgId, requestId, evidenceFileKeys, aiScore, status, approvalId }
+deals           { orgId, partnerId, name, amount, stage, conflict: boolean }       // V2
+```
+
+> **Design decisions to make**
+>
+> 1. Partner identity: MVP can use signed public portal links (`public` in meta.json + public-token claims) before full partner-org memberships. 2) Co-brand: constrain generation to approved templates and allowlisted merge fields (logo URL, partner name, CTA) so partners cannot free-edit brand voice. 3) Kit generation is long-running — use events + job status on `campaign_kits`; durable functions (ticket 140) later.
+
+### 2-week MVP build plan (AI campaign kit builder only)
+
+| Day  | Deliverable                                                                                                      | Done when                                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1    | `agentos create examples/pmap --template with-service`; campaign-kits extension + service; branding; permissions | health ok; viewer denied write              |
+| 2    | Brand kit upload to files; parse, chunk, embed via vector-store / ai                                             | Sample guidelines produce searchable chunks |
+| 3    | Brief → structured kit outline (sections) via AI schema output                                                   | Outline has email/social/landing/talk_track |
+| 4    | Draft graph with citations + confidence / brand-risk score                                                       | 70%+ sections cited or flagged needs_review |
+| 5    | Review UI + HITL for low-confidence sections                                                                     | Approve in HITL flips section to approved   |
+| 6    | Publish kit; export downloadable pack                                                                            | Published kit visible; export opens         |
+| 7    | Seed Northwind Cloud brand + 2 briefs; dashboard counts                                                          | Demo login shows queue                      |
+| 8    | README metrics (cited coverage, time-to-draft); error handling                                                   | Metrics written down                        |
+| 9–10 | Deploy on existing Cloudflare / Docker path                                                                      | Public URL with demo login                  |
+
+### Platform-specific needs
+
+| Need                       | Ticket / capability | MVP workaround / timing           |
+| -------------------------- | ------------------- | --------------------------------- |
+| Org tenancy                | 71 (done), 121      | Prefer tenancy presets            |
+| Public partner portal      | 72 (done)           | V1; signed links                  |
+| Vector retrieval for brand | 79 (done)           | Required for cited drafts         |
+| Structured / multimodal AI | 85 (done)           | Schema for kit sections           |
+| Email/SMS to partners      | 73 (done)           | In-app first; notify on publish   |
+| HITL + events              | 74 (done)           | Section approvals                 |
+| Permission groups          | 154–159             | Prefer before partner roles       |
+| Durable kit jobs           | 140                 | Status field + sync draft for MVP |
+| CRM deal sync              | 78                  | Stub register API in V2           |
+
 ## Cross-platform framework gaps
 
-Mapping the other four platforms surfaced needs that tickets 53 to 64 don't cover. Proposed new tickets, numbered after them:
+Mapping the first five platforms surfaced needs that tickets 53 to 64 don't cover. Proposed new tickets, numbered after them:
 
 | #   | Gap found in the repo                                                               | Proposed ticket                                                                                        |
 | --- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -1217,34 +1434,34 @@ Mapping the other four platforms surfaced needs that tickets 53 to 64 don't cove
 
 ### Which gaps block which platform
 
-| Gap                           | Trust | Close | Vendor | Place | Channel |
-| ----------------------------- | ----- | ----- | ------ | ----- | ------- |
-| 53 Persistent cache           | ○     | ○     | ○      | ○     | ○       |
-| 54 Tenancy                    | ●     | ●     | ●      | ●     | ●       |
-| 55 Query operators            | ○     | ●     | ●      | ○     | ●       |
-| 56 Vector search              | ●     | ○     | —      | ○     | ○       |
-| 57 Durable events, scheduler  | ○     | ●     | ●      | ○     | ●       |
-| 58 Persistent approvals       | ●     | ●     | ●      | ●     | ○       |
-| 59 Public routes              | ●     | ●     | ●      | ●     | ○       |
-| 60 SSO, role admin            | ●     | ○     | ○      | ○     | ○       |
-| 61 SDK parity                 | ○     | ○     | ○      | ○     | ○       |
-| 62 Durable file storage       | ●     | ●     | ●      | ●     | ●       |
-| 63 Production deploy          | ●     | ●     | ●      | ●     | ●       |
-| 64 Bun + Python per extension | ○     | ○     | ○      | ○     | ○       |
-| 65 Email/SMS                  | ○     | ●     | ●      | ●     | ●       |
-| 66 Tenant credentials         | ○     | ●     | ○      | ●     | —       |
-| 67 OAuth + webhooks           | ○     | ●     | ○      | ●     | —       |
-| 68 Worker services            | —     | —     | ○      | —     | ●       |
-| 69 Bulk insert, retention     | —     | ○     | —      | —     | ●       |
-| 70 Structured/multimodal AI   | ○     | ○     | ●      | ●     | ○       |
-| 71 Inbound email              | ○     | ○     | ●      | ○     | —       |
-| 72 Retention, deletion        | ○     | ○     | ○      | ●     | —       |
+| Gap                           | Trust | Close | Vendor | Place | Channel | PMAP |
+| ----------------------------- | ----- | ----- | ------ | ----- | ------- | ---- |
+| 53 Persistent cache           | ○     | ○     | ○      | ○     | ○       | ○    |
+| 54 Tenancy                    | ●     | ●     | ●      | ●     | ●       | ●    |
+| 55 Query operators            | ○     | ●     | ●      | ○     | ●       | ○    |
+| 56 Vector search              | ●     | ○     | —      | ○     | ○       | ●    |
+| 57 Durable events, scheduler  | ○     | ●     | ●      | ○     | ●       | ○    |
+| 58 Persistent approvals       | ●     | ●     | ●      | ●     | ○       | ●    |
+| 59 Public routes              | ●     | ●     | ●      | ●     | ○       | ●    |
+| 60 SSO, role admin            | ●     | ○     | ○      | ○     | ○       | ○    |
+| 61 SDK parity                 | ○     | ○     | ○      | ○     | ○       | ○    |
+| 62 Durable file storage       | ●     | ●     | ●      | ●     | ●       | ●    |
+| 63 Production deploy          | ●     | ●     | ●      | ●     | ●       | ●    |
+| 64 Bun + Python per extension | ○     | ○     | ○      | ○     | ○       | ○    |
+| 65 Email/SMS                  | ○     | ●     | ●      | ●     | ●       | ○    |
+| 66 Tenant credentials         | ○     | ●     | ○      | ●     | —       | ○    |
+| 67 OAuth + webhooks           | ○     | ●     | ○      | ●     | —       | ○    |
+| 68 Worker services            | —     | —     | ○      | —     | ●       | —    |
+| 69 Bulk insert, retention     | —     | ○     | —      | —     | ●       | —    |
+| 70 Structured/multimodal AI   | ○     | ○     | ●      | ●     | ○       | ●    |
+| 71 Inbound email              | ○     | ○     | ●      | ○     | —       | —    |
+| 72 Retention, deletion        | ○     | ○     | ○      | ●     | —       | ○    |
 
 ● needed before a real client pilot; ○ the MVP works around it; — not needed. 61 is marked ○ everywhere because services can call builtin HTTP routes directly until the SDKs catch up.
 
 > **Close first: 54, 63 and 62.**
 >
-> Tenancy, a production deploy path and durable file storage each block all five platforms, and tenancy is the costliest to retrofit later. Next come 58, 59 and 65, each needed by four of the five.
+> Tenancy, a production deploy path and durable file storage each block the original five platforms (and PMAP), and tenancy is the costliest to retrofit later. Next come 58, 59 and 65, each needed by four of the five. PMAP additionally leans on vector search (56/79) and structured AI (70/85) for the kit wedge.
 
 ## Why FDE skills are in demand
 
@@ -1294,3 +1511,7 @@ Lightcast counted about 200 US forward deployed engineer postings in 2024, about
 40. [How to report a violation to Amazon](https://sell.amazon.com/blog/report-a-violation-to-amazon) — sell.amazon.com
 41. [Books to Scrape (scraping sandbox)](https://books.toscrape.com/) — books.toscrape.com
 42. [What is a forward deployed engineer?](https://lightcast.io/resources/blog/forward-deployed-engineer-ai-job) — lightcast.io
+43. [Impartner through-channel marketing automation](https://impartner.com/through-channel-marketing-automation/) — impartner.com
+44. [Mindmatrix partner marketing automation (TCMA)](https://www.mindmatrix.ai/partner-marketing-automation/) — mindmatrix.ai
+45. [Best channel marketing software platforms](https://technologyadvice.com/blog/marketing/best-channel-marketing-software/) — technologyadvice.com
+46. [xAmplify channel partner management / TCMA](https://xamplify.com/channel-partner-management-software/) — xamplify.com

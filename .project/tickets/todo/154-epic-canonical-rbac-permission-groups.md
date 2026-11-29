@@ -66,7 +66,7 @@ Permission strings (`files.read`, …) and `requirePermissions` / `auth.can` alr
 - **124** plans/feature toggles — org gates use `org_admin` + groups, not `reviewer`/`sales`
 - **125** usage/billing — system vs org capability checks
 - **126** white-label — org admin settings
-- **88–92** portfolio MVPs — product access via permission groups, not new membership roles
+- **88–92**, **162**–**172** portfolio MVPs — product access via permission groups, not new membership roles
 - **128** role-scoped Activity Bar — evolve toward permission/`<Can>` rather than portfolio role names
 
 ## Out of scope (epic)

@@ -178,8 +178,19 @@ Agents must never promote tickets to `done/` themselves.
 158. Permission policy editor + `<Can>` UI boundary
 159. Permission API enforcement pass
 160. User impersonation (`system_admin` any user; `org_admin` same-org members only)
+161. PMAP MVP (`examples/pmap`) — AI-native partner marketing automation
+162. ModelRouter MVP (`examples/modelrouter`) — multi-provider LLM router
+163. StudioOS MVP (`examples/studioos`) — AI content (image+) generator + CMS
+164. VoiceDesk MVP (`examples/voicedesk`) — custom voice AI agents
+165. LearnOS MVP (`examples/learnos`) — LMS
+166. CrmOS MVP (`examples/crmos`) — CRM
+167. ErpOS MVP (`examples/erpos`) — ERP lite
+168. PeopleOS MVP (`examples/peopleos`) — HRMS
+169. CollabOS MVP (`examples/collabos`) — project management + collaboration
+170. InsightOS MVP (`examples/insightos`) — AI BI / analytics
+171. KnowledgeOS MVP (`examples/knowledgeos`) — KMS
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**–**160**. `in-progress/` — **121**, **123**, **150**, **152**.
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**–**160**, **162**–**172**. `in-progress/` — **121**, **123**, **150**, **152**.
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
@@ -191,7 +202,7 @@ Agents must never promote tickets to `done/` themselves.
 
 **Deploy order:** **53 → 54 → 55 → 56 → 57 → 58 → 59 → 62 → 63 → 64** (done through **64**); **60** / **61** / **67**–**69** done; finish files durability via **65** after enabling R2.
 
-**Portfolio platform capabilities:** **71**–**87** done (reconciled in **93**). Product MVPs next: **88 → 89 → 90 → 91 → 92**. Builtin operator UIs: **96 → 97 → 98 → 99**. Source: [`.project/portfolio/portfolio-briefs.md`](../portfolio/portfolio-briefs.md). Do not start build tickets until the user explicitly asks.
+**Portfolio platform capabilities:** **71**–**87** done (reconciled in **93**). Product MVPs next: **88 → 89 → 90 → 91 → 92 → 162** (PMAP). Batch 2 horizontal/enterprise MVPs: **163 → 172 → 167 → 170 → 166 → 171 → 164 → 169 → 165 → 168** (see [portfolio-briefs-batch-2.md](../portfolio/portfolio-briefs-batch-2.md)). Builtin operator UIs: **96 → 97 → 98 → 99**. Source: [`.project/portfolio/portfolio-briefs.md`](../portfolio/portfolio-briefs.md). Do not start build tickets until the user explicitly asks.
 
 **Runtime policy:** Node ≥ 24 for pnpm tooling; `pnpm install` for the monorepo; `bun run` / `bun` for all TS/JS services (never Node as a service runtime).
 

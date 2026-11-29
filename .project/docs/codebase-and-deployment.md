@@ -280,23 +280,25 @@ Full checklist: [deploy/README.md](../../deploy/README.md).
 | Item                                   | Notes                                                                              |
 | -------------------------------------- | ---------------------------------------------------------------------------------- |
 | Tickets **29**, **30**, **65**, **70** | E2E verification, Next host spike, live R2 smoke leftover, personal portfolio site |
-| Tickets **88–92**                      | TrustDesk → ChannelGuard MVP consumer apps (not started)                           |
+| Tickets **88–92**, **162**             | TrustDesk → ChannelGuard → PMAP MVP consumer apps (not started)                    |
+| Tickets **163–172**                    | Batch 2 MVPs: ModelRouter → KnowledgeOS (not started)                              |
 | Multi-replica live SSE                 | Durable queues OK; Shell live subscribe still process-local                        |
 
 ---
 
 ## 13. How to keep reading
 
-| Doc                                                              | When                                         |
-| ---------------------------------------------------------------- | -------------------------------------------- |
-| [concepts.md](./concepts.md)                                     | Glossary and hard boundaries                 |
-| [architecture.md](./architecture.md)                             | Deeper gateway / Comlink / SPA path rules    |
-| [builtins.md](./builtins.md)                                     | Every builtin API and env var                |
-| [extensions.md](./extensions.md) / [services.md](./services.md)  | How to author features                       |
-| [packages.md](./packages.md)                                     | Package export map                           |
-| [deploy/README.md](../../deploy/README.md)                       | Portable image + env                         |
-| [deploy/cloudflare/README.md](../../deploy/cloudflare/README.md) | Current cloud adapter + CI                   |
-| [portfolio-briefs.md](../portfolio/portfolio-briefs.md)          | Five products this platform is meant to host |
+| Doc                                                                     | When                                               |
+| ----------------------------------------------------------------------- | -------------------------------------------------- |
+| [concepts.md](./concepts.md)                                            | Glossary and hard boundaries                       |
+| [architecture.md](./architecture.md)                                    | Deeper gateway / Comlink / SPA path rules          |
+| [builtins.md](./builtins.md)                                            | Every builtin API and env var                      |
+| [extensions.md](./extensions.md) / [services.md](./services.md)         | How to author features                             |
+| [packages.md](./packages.md)                                            | Package export map                                 |
+| [deploy/README.md](../../deploy/README.md)                              | Portable image + env                               |
+| [deploy/cloudflare/README.md](../../deploy/cloudflare/README.md)        | Current cloud adapter + CI                         |
+| [portfolio-briefs.md](../portfolio/portfolio-briefs.md)                 | Batch 1: six vertical products this platform hosts |
+| [portfolio-briefs-batch-2.md](../portfolio/portfolio-briefs-batch-2.md) | Batch 2: ten AI infra + enterprise system MVPs     |
 
 ---
 
