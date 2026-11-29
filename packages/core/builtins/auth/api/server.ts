@@ -20,7 +20,7 @@ const seedDemoUsers =
 
 const ctx = await createAuth({
   secret: env.AGENT_OS_EXT_AUTH_SECRET,
-  databasePath: env.AGENT_OS_EXT_AUTH_DB,
+  databaseUrl: env.AGENT_OS_EXT_AUTH_DB,
   baseURL: env.AGENT_OS_EXT_AUTH_BASE_URL,
   appOrigin: Bun.env.AGENT_OS_GLOBAL_APP_ORIGIN,
   seedDemoUsers,

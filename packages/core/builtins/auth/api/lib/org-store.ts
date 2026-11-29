@@ -20,36 +20,6 @@ export const DEMO_ORG_NAME = 'Demo Organization';
 
 /** Ensure org / membership / active-org tables exist on the auth connection. */
 export async function ensureOrgSchema(db: AuthDb): Promise<void> {
-  if (db.dialect === 'sqlite') {
-    db.client.exec(`
-      CREATE TABLE IF NOT EXISTS organizations (
-        id TEXT NOT NULL PRIMARY KEY,
-        name TEXT NOT NULL,
-        created_at TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS org_members (
-        org_id TEXT NOT NULL,
-        user_id TEXT NOT NULL,
-        role TEXT NOT NULL,
-        PRIMARY KEY (org_id, user_id)
-      );
-      CREATE TABLE IF NOT EXISTS user_active_org (
-        user_id TEXT NOT NULL PRIMARY KEY,
-        org_id TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS org_invites (
-        id TEXT NOT NULL PRIMARY KEY,
-        org_id TEXT NOT NULL,
-        email TEXT NOT NULL,
-        role TEXT NOT NULL,
-        invited_by TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        UNIQUE (org_id, email)
-      );
-    `);
-    return;
-  }
-
   await db.client.query(`
     CREATE TABLE IF NOT EXISTS organizations (
       id TEXT NOT NULL PRIMARY KEY,
@@ -105,27 +75,14 @@ export async function createOrganization(
     throw new Error('organization name required');
   }
 
-  if (db.dialect === 'sqlite') {
-    db.client
-      .prepare(
-        `INSERT INTO organizations (id, name, created_at) VALUES (?, ?, ?)`,
-      )
-      .run(id, name, createdAt);
-    db.client
-      .prepare(
-        `INSERT INTO org_members (org_id, user_id, role) VALUES (?, ?, ?)`,
-      )
-      .run(id, input.creatorUserId, role);
-  } else {
-    await db.client.query(
-      `INSERT INTO organizations (id, name, created_at) VALUES ($1, $2, $3)`,
-      [id, name, createdAt],
-    );
-    await db.client.query(
-      `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)`,
-      [id, input.creatorUserId, role],
-    );
-  }
+  await db.client.query(
+    `INSERT INTO organizations (id, name, created_at) VALUES ($1, $2, $3)`,
+    [id, name, createdAt],
+  );
+  await db.client.query(
+    `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)`,
+    [id, input.creatorUserId, role],
+  );
 
   await setActiveOrg(db, input.creatorUserId, id);
   return { id, name, createdAt };
@@ -141,19 +98,6 @@ export async function updateOrganization(
     throw new Error('organization name required');
   }
 
-  if (db.dialect === 'sqlite') {
-    const result = db.client
-      .prepare(`UPDATE organizations SET name = ? WHERE id = ?`)
-      .run(trimmed, orgId);
-    if (result.changes === 0) return null;
-    const row = db.client
-      .prepare(
-        `SELECT id, name, created_at AS createdAt FROM organizations WHERE id = ? LIMIT 1`,
-      )
-      .get(orgId) as Organization | null;
-    return row;
-  }
-
   const result = await db.client.query<Organization>(
     `UPDATE organizations SET name = $1 WHERE id = $2
      RETURNING id, name, created_at::text AS "createdAt"`,
@@ -166,19 +110,6 @@ export async function deleteOrganization(
   db: AuthDb,
   orgId: string,
 ): Promise<boolean> {
-  if (db.dialect === 'sqlite') {
-    const result = db.client
-      .prepare(`DELETE FROM organizations WHERE id = ?`)
-      .run(orgId);
-    if (result.changes === 0) return false;
-    db.client.prepare(`DELETE FROM org_members WHERE org_id = ?`).run(orgId);
-    db.client
-      .prepare(`DELETE FROM user_active_org WHERE org_id = ?`)
-      .run(orgId);
-    db.client.prepare(`DELETE FROM org_invites WHERE org_id = ?`).run(orgId);
-    return true;
-  }
-
   const result = await db.client.query(
     `DELETE FROM organizations WHERE id = $1`,
     [orgId],
@@ -199,15 +130,6 @@ export async function findUserByEmail(
   const normalized = email.trim().toLowerCase();
   if (!normalized) return null;
 
-  if (db.dialect === 'sqlite') {
-    const row = db.client
-      .prepare(
-        `SELECT id, email, name FROM user WHERE LOWER(email) = ? LIMIT 1`,
-      )
-      .get(normalized) as { id: string; email: string; name: string } | null;
-    return row ?? null;
-  }
-
   const result = await db.client.query<{
     id: string;
     email: string;
@@ -226,19 +148,6 @@ export async function addOrgMember(
 ): Promise<boolean> {
   const trimmed = role.trim();
   if (!trimmed) throw new Error('role required');
-
-  if (db.dialect === 'sqlite') {
-    const result = db.client
-      .prepare(
-        `INSERT OR IGNORE INTO org_members (org_id, user_id, role) VALUES (?, ?, ?)`,
-      )
-      .run(orgId, userId, trimmed);
-    if (result.changes > 0) {
-      const active = await getActiveOrgId(db, userId);
-      if (!active) await setActiveOrg(db, userId, orgId);
-    }
-    return result.changes > 0;
-  }
 
   const result = await db.client.query(
     `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)
@@ -263,23 +172,6 @@ export async function createOrgInvite(
   const id = crypto.randomUUID();
   const createdAt = nowIso();
 
-  if (db.dialect === 'sqlite') {
-    db.client
-      .prepare(
-        `INSERT INTO org_invites (id, org_id, email, role, invited_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(org_id, email) DO UPDATE SET role = excluded.role, invited_by = excluded.invited_by, created_at = excluded.created_at`,
-      )
-      .run(id, input.orgId, email, role, input.invitedBy, createdAt);
-    const row = db.client
-      .prepare(
-        `SELECT id, org_id AS orgId, email, role, invited_by AS invitedBy, created_at AS createdAt
-         FROM org_invites WHERE org_id = ? AND email = ? LIMIT 1`,
-      )
-      .get(input.orgId, email) as OrgInvite;
-    return row;
-  }
-
   const result = await db.client.query<OrgInvite>(
     `INSERT INTO org_invites (id, org_id, email, role, invited_by, created_at)
      VALUES ($1, $2, $3, $4, $5, $6)
@@ -294,15 +186,6 @@ export async function listOrgInvites(
   db: AuthDb,
   orgId: string,
 ): Promise<OrgInvite[]> {
-  if (db.dialect === 'sqlite') {
-    return db.client
-      .prepare(
-        `SELECT id, org_id AS orgId, email, role, invited_by AS invitedBy, created_at AS createdAt
-         FROM org_invites WHERE org_id = ? ORDER BY email COLLATE NOCASE ASC`,
-      )
-      .all(orgId) as OrgInvite[];
-  }
-
   const result = await db.client.query<OrgInvite>(
     `SELECT id, org_id AS "orgId", email, role, invited_by AS "invitedBy", created_at::text AS "createdAt"
      FROM org_invites WHERE org_id = $1 ORDER BY LOWER(email) ASC`,
@@ -316,13 +199,6 @@ export async function deleteOrgInvite(
   orgId: string,
   inviteId: string,
 ): Promise<boolean> {
-  if (db.dialect === 'sqlite') {
-    const result = db.client
-      .prepare(`DELETE FROM org_invites WHERE org_id = ? AND id = ?`)
-      .run(orgId, inviteId);
-    return result.changes > 0;
-  }
-
   const result = await db.client.query(
     `DELETE FROM org_invites WHERE org_id = $1 AND id = $2`,
     [orgId, inviteId],
@@ -339,24 +215,15 @@ export async function acceptPendingInvitesForUser(
   const normalized = email.trim().toLowerCase();
   if (!normalized) return 0;
 
-  let pending: Array<{ id: string; orgId: string; role: string }>;
-  if (db.dialect === 'sqlite') {
-    pending = db.client
-      .prepare(
-        `SELECT id, org_id AS orgId, role FROM org_invites WHERE LOWER(email) = ?`,
-      )
-      .all(normalized) as Array<{ id: string; orgId: string; role: string }>;
-  } else {
-    const result = await db.client.query<{
-      id: string;
-      orgId: string;
-      role: string;
-    }>(
-      `SELECT id, org_id AS "orgId", role FROM org_invites WHERE LOWER(email) = $1`,
-      [normalized],
-    );
-    pending = result.rows;
-  }
+  const result = await db.client.query<{
+    id: string;
+    orgId: string;
+    role: string;
+  }>(
+    `SELECT id, org_id AS "orgId", role FROM org_invites WHERE LOWER(email) = $1`,
+    [normalized],
+  );
+  const pending = result.rows;
 
   for (const invite of pending) {
     await addOrgMember(db, invite.orgId, userId, invite.role);
@@ -369,19 +236,6 @@ export async function listOrgsForUser(
   db: AuthDb,
   userId: string,
 ): Promise<OrgMembership[]> {
-  if (db.dialect === 'sqlite') {
-    const rows = db.client
-      .prepare(
-        `SELECT o.id AS id, o.name AS name, m.role AS role
-         FROM org_members m
-         JOIN organizations o ON o.id = m.org_id
-         WHERE m.user_id = ?
-         ORDER BY o.name COLLATE NOCASE ASC`,
-      )
-      .all(userId) as Array<{ id: string; name: string; role: string }>;
-    return rows;
-  }
-
   const result = await db.client.query<{
     id: string;
     name: string;
@@ -418,18 +272,6 @@ export async function listOrgMembers(
   db: AuthDb,
   orgId: string,
 ): Promise<OrgMember[]> {
-  if (db.dialect === 'sqlite') {
-    return db.client
-      .prepare(
-        `SELECT m.user_id AS userId, u.email AS email, u.name AS name, m.role AS role
-         FROM org_members m
-         JOIN user u ON u.id = m.user_id
-         WHERE m.org_id = ?
-         ORDER BY u.email COLLATE NOCASE ASC`,
-      )
-      .all(orgId) as OrgMember[];
-  }
-
   const result = await db.client.query<OrgMember>(
     `SELECT m.user_id AS "userId", u.email AS email, u.name AS name, m.role AS role
      FROM org_members m
@@ -453,15 +295,6 @@ export async function setOrgMemberRole(
     throw new Error('role required');
   }
 
-  if (db.dialect === 'sqlite') {
-    const result = db.client
-      .prepare(
-        `UPDATE org_members SET role = ? WHERE org_id = ? AND user_id = ?`,
-      )
-      .run(trimmed, orgId, userId);
-    return result.changes > 0;
-  }
-
   const result = await db.client.query(
     `UPDATE org_members SET role = $1 WHERE org_id = $2 AND user_id = $3`,
     [trimmed, orgId, userId],
@@ -478,16 +311,6 @@ export async function removeOrgMember(
   orgId: string,
   userId: string,
 ): Promise<boolean> {
-  if (db.dialect === 'sqlite') {
-    const result = db.client
-      .prepare(`DELETE FROM org_members WHERE org_id = ? AND user_id = ?`)
-      .run(orgId, userId);
-    db.client
-      .prepare(`DELETE FROM user_active_org WHERE user_id = ? AND org_id = ?`)
-      .run(userId, orgId);
-    return result.changes > 0;
-  }
-
   const result = await db.client.query(
     `DELETE FROM org_members WHERE org_id = $1 AND user_id = $2`,
     [orgId, userId],
@@ -504,15 +327,6 @@ export async function isOrgMember(
   userId: string,
   orgId: string,
 ): Promise<boolean> {
-  if (db.dialect === 'sqlite') {
-    const row = db.client
-      .prepare(
-        `SELECT 1 AS ok FROM org_members WHERE org_id = ? AND user_id = ? LIMIT 1`,
-      )
-      .get(orgId, userId) as { ok: number } | null;
-    return row != null;
-  }
-
   const result = await db.client.query(
     `SELECT 1 AS ok FROM org_members WHERE org_id = $1 AND user_id = $2 LIMIT 1`,
     [orgId, userId],
@@ -525,16 +339,6 @@ export async function setActiveOrg(
   userId: string,
   orgId: string,
 ): Promise<void> {
-  if (db.dialect === 'sqlite') {
-    db.client
-      .prepare(
-        `INSERT INTO user_active_org (user_id, org_id) VALUES (?, ?)
-         ON CONFLICT(user_id) DO UPDATE SET org_id = excluded.org_id`,
-      )
-      .run(userId, orgId);
-    return;
-  }
-
   await db.client.query(
     `INSERT INTO user_active_org (user_id, org_id) VALUES ($1, $2)
      ON CONFLICT (user_id) DO UPDATE SET org_id = EXCLUDED.org_id`,
@@ -546,13 +350,6 @@ export async function getActiveOrgId(
   db: AuthDb,
   userId: string,
 ): Promise<string | null> {
-  if (db.dialect === 'sqlite') {
-    const row = db.client
-      .prepare(`SELECT org_id FROM user_active_org WHERE user_id = ? LIMIT 1`)
-      .get(userId) as { org_id: string } | null;
-    return row?.org_id ?? null;
-  }
-
   const result = await db.client.query<{ org_id: string }>(
     `SELECT org_id FROM user_active_org WHERE user_id = $1 LIMIT 1`,
     [userId],
@@ -594,20 +391,11 @@ export async function ensureDemoOrgMembership(
   orgName = DEMO_ORG_NAME,
   memberRole: string = ORG_ROLE_OWNER,
 ): Promise<string> {
-  let orgId: string | null = null;
-
-  if (db.dialect === 'sqlite') {
-    const row = db.client
-      .prepare(`SELECT id FROM organizations WHERE name = ? LIMIT 1`)
-      .get(orgName) as { id: string } | null;
-    orgId = row?.id ?? null;
-  } else {
-    const result = await db.client.query<{ id: string }>(
-      `SELECT id FROM organizations WHERE name = $1 LIMIT 1`,
-      [orgName],
-    );
-    orgId = result.rows[0]?.id ?? null;
-  }
+  const result = await db.client.query<{ id: string }>(
+    `SELECT id FROM organizations WHERE name = $1 LIMIT 1`,
+    [orgName],
+  );
+  const orgId = result.rows[0]?.id ?? null;
 
   if (!orgId) {
     const created = await createOrganization(db, {
@@ -619,19 +407,11 @@ export async function ensureDemoOrgMembership(
   }
 
   if (!(await isOrgMember(db, userId, orgId))) {
-    if (db.dialect === 'sqlite') {
-      db.client
-        .prepare(
-          `INSERT OR IGNORE INTO org_members (org_id, user_id, role) VALUES (?, ?, ?)`,
-        )
-        .run(orgId, userId, memberRole);
-    } else {
-      await db.client.query(
-        `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING`,
-        [orgId, userId, memberRole],
-      );
-    }
+    await db.client.query(
+      `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)
+       ON CONFLICT DO NOTHING`,
+      [orgId, userId, memberRole],
+    );
   }
 
   const active = await getActiveOrgId(db, userId);

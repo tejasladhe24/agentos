@@ -21,6 +21,8 @@ import { keys as notificationsKeys } from '@agentos/core/builtins/notifications/
 import { keys as secretsKeys } from '@agentos/core/builtins/secrets/env';
 import { keys as vectorStoreKeys } from '@agentos/core/builtins/vector-store/env';
 
+const PG_URL = 'postgres://agentos:agentos@127.0.0.1:5432/agentos';
+
 describe('env naming helpers', () => {
   test('extDomain uppercases and replaces hyphens', () => {
     expect(extDomain('auth')).toBe('AUTH');
@@ -52,27 +54,30 @@ describe('env naming helpers', () => {
 });
 
 describe('createEnv extends keys()', () => {
-  test('merges platform + extension keys with defaults on empty runtimeEnv', () => {
-    const empty = {};
+  test('merges platform + extension keys with defaults when Postgres URLs are provided', () => {
+    const base = {
+      AGENT_OS_EXT_AUTH_DB: PG_URL,
+      AGENT_OS_EXT_DB_STORE_DATABASE_URL: PG_URL,
+    };
     const env = createEnv({
       extends: [
-        platformKeys(empty),
-        authKeys(empty),
-        dbStoreKeys(empty),
-        cacheStoreKeys(empty),
-        aiKeys(empty),
-        hitlKeys(empty),
-        eventsKeys(empty),
-        filesKeys(empty),
-        notificationsKeys(empty),
-        secretsKeys(empty),
-        auditKeys(empty),
-        vectorStoreKeys(empty),
+        platformKeys(base),
+        authKeys(base),
+        dbStoreKeys(base),
+        cacheStoreKeys(base),
+        aiKeys(base),
+        hitlKeys(base),
+        eventsKeys(base),
+        filesKeys(base),
+        notificationsKeys(base),
+        secretsKeys(base),
+        auditKeys(base),
+        vectorStoreKeys(base),
       ],
       server: {},
       clientPrefix: 'AGENT_OS_APP_CLIENT',
       client: {},
-      runtimeEnv: empty,
+      runtimeEnv: base,
       emptyStringAsUndefined: true,
     });
 
@@ -102,8 +107,26 @@ describe('createEnv extends keys()', () => {
     expect(env.AGENT_OS_EXT_VECTOR_STORE_PORT).toBe(6120);
     expect(env.AGENT_OS_EXT_VECTOR_STORE_MODE).toBe('auto');
     expect(env.AGENT_OS_EXT_VECTOR_STORE_DIMENSIONS).toBe(1536);
-    expect(env.AGENT_OS_EXT_AUTH_DB).toBeUndefined();
+    expect(env.AGENT_OS_EXT_AUTH_DB).toBe(PG_URL);
+    expect(env.AGENT_OS_EXT_DB_STORE_DATABASE_URL).toBe(PG_URL);
     expect(env.AGENT_OS_GLOBAL_NODE_ENV).toBeUndefined();
+  });
+
+  test('auth and db-store keys fail fast when Postgres URLs are missing or non-Postgres', () => {
+    const prevError = console.error;
+    console.error = () => {};
+    try {
+      expect(() => authKeys({})).toThrow();
+      expect(() =>
+        authKeys({ AGENT_OS_EXT_AUTH_DB: '/tmp/auth.sqlite' }),
+      ).toThrow();
+      expect(() => dbStoreKeys({})).toThrow();
+      expect(() =>
+        dbStoreKeys({ AGENT_OS_EXT_DB_STORE_DATABASE_URL: '/tmp/db.sqlite' }),
+      ).toThrow();
+    } finally {
+      console.error = prevError;
+    }
   });
 
   test('loads values from runtimeEnv via keys()', () => {
@@ -112,7 +135,7 @@ describe('createEnv extends keys()', () => {
       AGENT_OS_GLOBAL_APP_ORIGIN: 'https://app.example.com',
       AGENT_OS_EXT_AUTH_SECRET: 'custom-secret-at-least-32-characters!!',
       AGENT_OS_EXT_AUTH_PORT: '6120',
-      AGENT_OS_EXT_AUTH_DB: '/tmp/auth.sqlite',
+      AGENT_OS_EXT_AUTH_DB: PG_URL,
       AGENT_OS_EXT_AUTH_SEED_DEMO: 'false',
     };
     const env = createEnv({
@@ -130,7 +153,7 @@ describe('createEnv extends keys()', () => {
       'custom-secret-at-least-32-characters!!',
     );
     expect(env.AGENT_OS_EXT_AUTH_PORT).toBe(6120);
-    expect(env.AGENT_OS_EXT_AUTH_DB).toBe('/tmp/auth.sqlite');
+    expect(env.AGENT_OS_EXT_AUTH_DB).toBe(PG_URL);
     expect(env.AGENT_OS_EXT_AUTH_SEED_DEMO).toBe('false');
   });
 
@@ -141,6 +164,7 @@ describe('createEnv extends keys()', () => {
       expect(() =>
         authKeys({
           AGENT_OS_GLOBAL_NODE_ENV: 'production',
+          AGENT_OS_EXT_AUTH_DB: PG_URL,
         }),
       ).toThrow();
     } finally {
@@ -150,6 +174,7 @@ describe('createEnv extends keys()', () => {
     const env = authKeys({
       NODE_ENV: 'production',
       AGENT_OS_EXT_AUTH_SECRET: 'production-secret-at-least-32-characters!!',
+      AGENT_OS_EXT_AUTH_DB: PG_URL,
     });
     expect(env.AGENT_OS_EXT_AUTH_SECRET).toBe(
       'production-secret-at-least-32-characters!!',
@@ -159,14 +184,14 @@ describe('createEnv extends keys()', () => {
   test('treats empty string as undefined (defaults apply)', () => {
     const runtimeEnv = {
       AGENT_OS_EXT_AUTH_SECRET: '',
-      AGENT_OS_EXT_AUTH_DB: '',
+      AGENT_OS_EXT_AUTH_DB: PG_URL,
     };
     const env = authKeys(runtimeEnv);
 
     expect(env.AGENT_OS_EXT_AUTH_SECRET).toBe(
       'agentos-dev-auth-secret-min-32-chars!!',
     );
-    expect(env.AGENT_OS_EXT_AUTH_DB).toBeUndefined();
+    expect(env.AGENT_OS_EXT_AUTH_DB).toBe(PG_URL);
   });
 
   test('fails fast on required key missing', () => {

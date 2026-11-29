@@ -1,7 +1,4 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import {
   DEMO_ADMIN,
@@ -11,6 +8,10 @@ import {
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import { ensureDemoOrgMembership } from '@agentos/core/builtins/auth/api/lib/org-store';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@agentos/core/builtins/db-store/tests/pg-test-db';
 
 function cookieHeaderFrom(response: Response): string {
   const cookies =
@@ -21,17 +22,17 @@ function cookieHeaderFrom(response: Response): string {
 }
 
 describe('builtin auth server', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-'));
-  const dbPath = join(dir, 'auth.sqlite');
+  let testDb: TestDatabase;
   let ctx: Awaited<ReturnType<typeof createAuth>>;
 
   test('boots with seeded demo users', async () => {
+    testDb = await createTestDatabase('auth_server');
     ctx = await createAuth({
-      databasePath: dbPath,
+      databaseUrl: testDb.url,
       baseURL: 'http://127.0.0.1:6110',
       secret: 'test-secret-at-least-32-characters-long!!',
     });
-    expect(ctx.dialect).toBe('sqlite');
+    expect(ctx.dialect).toBe('postgres');
     const health = await handleAuthRequest(
       ctx,
       new Request('http://127.0.0.1:6110/health'),
@@ -487,9 +488,9 @@ describe('builtin auth server', () => {
 
   test('forgot-password + reset-password round-trip', async () => {
     let capturedToken: string | null = null;
-    const resetDir = mkdtempSync(join(tmpdir(), 'agentos-auth-reset-'));
+    const resetDb = await createTestDatabase('auth_reset');
     const resetCtx = await createAuth({
-      databasePath: join(resetDir, 'auth.sqlite'),
+      databaseUrl: resetDb.url,
       baseURL: 'http://127.0.0.1:6110',
       secret: 'test-secret-at-least-32-characters-long!!',
       seedDemoUsers: false,
@@ -499,63 +500,65 @@ describe('builtin auth server', () => {
       },
     });
 
-    const email = `reset-${Date.now()}@example.com`;
-    const signUp = await handleAuthRequest(
-      resetCtx,
-      new Request('http://127.0.0.1:6110/sign-up', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password: 'password123',
-          name: 'Reset User',
+    try {
+      const email = `reset-${Date.now()}@example.com`;
+      const signUp = await handleAuthRequest(
+        resetCtx,
+        new Request('http://127.0.0.1:6110/sign-up', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            password: 'password123',
+            name: 'Reset User',
+          }),
         }),
-      }),
-    );
-    expect(signUp.status).toBe(200);
+      );
+      expect(signUp.status).toBe(200);
 
-    const forgot = await handleAuthRequest(
-      resetCtx,
-      new Request('http://127.0.0.1:6110/forgot-password', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          redirectTo: 'http://localhost:5173/reset-password',
+      const forgot = await handleAuthRequest(
+        resetCtx,
+        new Request('http://127.0.0.1:6110/forgot-password', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            redirectTo: 'http://localhost:5173/reset-password',
+          }),
         }),
-      }),
-    );
-    expect(forgot.status).toBe(200);
-    expect(capturedToken).toBeTruthy();
+      );
+      expect(forgot.status).toBe(200);
+      expect(capturedToken).toBeTruthy();
 
-    const reset = await handleAuthRequest(
-      resetCtx,
-      new Request('http://127.0.0.1:6110/reset-password', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          token: capturedToken,
-          newPassword: 'newpassword123',
+      const reset = await handleAuthRequest(
+        resetCtx,
+        new Request('http://127.0.0.1:6110/reset-password', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            token: capturedToken,
+            newPassword: 'newpassword123',
+          }),
         }),
-      }),
-    );
-    expect(reset.status).toBe(200);
+      );
+      expect(reset.status).toBe(200);
 
-    const signIn = await handleAuthRequest(
-      resetCtx,
-      new Request('http://127.0.0.1:6110/sign-in', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password: 'newpassword123',
+      const signIn = await handleAuthRequest(
+        resetCtx,
+        new Request('http://127.0.0.1:6110/sign-in', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            password: 'newpassword123',
+          }),
         }),
-      }),
-    );
-    expect(signIn.status).toBe(200);
-
-    await resetCtx.close();
-    rmSync(resetDir, { recursive: true, force: true });
+      );
+      expect(signIn.status).toBe(200);
+    } finally {
+      await resetCtx.close();
+      await resetDb.drop();
+    }
   });
 
   test('remove member: admin only, purges via hook, membership gone', async () => {
@@ -839,6 +842,6 @@ describe('builtin auth server', () => {
 
   afterAll(async () => {
     await ctx?.close();
-    rmSync(dir, { recursive: true, force: true });
+    await testDb?.drop();
   });
 });

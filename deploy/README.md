@@ -57,21 +57,20 @@ Pass these into the container. Naming: `AGENT_OS_GLOBAL_*` (platform), `AGENT_OS
 
 ### Auth
 
-| Variable                                 | Production                                                                                                                         |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENT_OS_EXT_AUTH_SECRET`               | **Required** (≥32 chars; not the local dev secret)                                                                                 |
-| `AGENT_OS_EXT_AUTH_DB`                   | Prefer `postgres://` / `postgresql://` (Neon / RDS / Cloud SQL). SQLite path is local-dev only — ephemeral container disks lose it |
-| `AGENT_OS_GLOBAL_NODE_ENV` or `NODE_ENV` | `production` (image sets both)                                                                                                     |
-| `AGENT_OS_EXT_AUTH_SEED_DEMO`            | Optional; default off in production                                                                                                |
+| Variable                                 | Production                                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `AGENT_OS_EXT_AUTH_SECRET`               | **Required** (≥32 chars; not the local dev secret)                                                         |
+| `AGENT_OS_EXT_AUTH_DB`                   | **Required** `postgres://` / `postgresql://` URL (Neon / RDS / Cloud SQL, or local `docker compose up -d`) |
+| `AGENT_OS_GLOBAL_NODE_ENV` or `NODE_ENV` | `production` (image sets both)                                                                             |
+| `AGENT_OS_EXT_AUTH_SEED_DEMO`            | Optional; default off in production                                                                        |
 
 Do **not** set a customer `DATABASE_URL`. Auth owns `AGENT_OS_EXT_AUTH_DB` only ([ADR 004](../.project/docs/adr/004-db-store-sole-sql-owner.md)).
 
 ### db-store
 
-| Variable                             | Role                                                          |
-| ------------------------------------ | ------------------------------------------------------------- |
-| `AGENT_OS_EXT_DB_STORE_DATABASE_URL` | Postgres URL (or file path) for platform SQL via `/api/store` |
-| `AGENT_OS_EXT_DB_STORE_PATH`         | Optional local SQLite path when not using a URL               |
+| Variable                             | Role                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `AGENT_OS_EXT_DB_STORE_DATABASE_URL` | **Required** `postgres://` / `postgresql://` URL for platform SQL via `/api/store` |
 
 Again: **no** customer `DATABASE_URL`. Extensions use `dbStore` / cache-store, not raw SQL credentials.
 

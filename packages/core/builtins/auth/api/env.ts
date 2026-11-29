@@ -6,6 +6,14 @@ import { isAuthProduction } from './lib/production';
 
 type RuntimeEnv = Record<string, string | undefined>;
 
+const postgresUrlSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (v) => v.startsWith('postgres://') || v.startsWith('postgresql://'),
+    'must be a postgres:// or postgresql:// URL',
+  );
+
 /** Auth extension env (`AGENT_OS_EXT_AUTH_*`). Pass into app `createEnv({ extends: [keys()] })`. */
 export const keys = (runtimeEnv: RuntimeEnv = Bun.env) => {
   const production = isAuthProduction(runtimeEnv);
@@ -15,7 +23,7 @@ export const keys = (runtimeEnv: RuntimeEnv = Bun.env) => {
       AGENT_OS_EXT_AUTH_SECRET: production
         ? z.string().min(32)
         : z.string().min(1).default(DEFAULT_DEV_AUTH_SECRET),
-      AGENT_OS_EXT_AUTH_DB: z.string().min(1).optional(),
+      AGENT_OS_EXT_AUTH_DB: postgresUrlSchema,
       AGENT_OS_EXT_AUTH_BASE_URL: z.url().optional(),
       AGENT_OS_EXT_AUTH_PORT: z.coerce
         .number()

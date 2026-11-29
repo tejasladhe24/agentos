@@ -19,6 +19,22 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: agentos
+          POSTGRES_PASSWORD: agentos
+          POSTGRES_DB: agentos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U agentos -d agentos"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      AGENT_OS_TEST_DATABASE_URL: postgres://agentos:agentos@127.0.0.1:5432/agentos
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

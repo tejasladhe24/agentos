@@ -1,7 +1,4 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import {
   DEMO_ADMIN,
@@ -15,6 +12,10 @@ import {
 } from '@agentos/core/builtins/auth/api/lib/permission-cache';
 import { createMemoryCache } from '@agentos/core/builtins/cache-store/api/lib/create-cache';
 import { handleCacheStoreRequest } from '@agentos/core/builtins/cache-store/api/lib/handle-request';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@agentos/core/builtins/db-store/tests/pg-test-db';
 
 function cookieHeaderFrom(response: Response): string {
   const cookies =
@@ -25,8 +26,7 @@ function cookieHeaderFrom(response: Response): string {
 }
 
 describe('auth permission check + cache-store', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-cache-'));
-  const dbPath = join(dir, 'auth.sqlite');
+  let testDb: TestDatabase;
   const memory = createMemoryCache();
 
   const fetchImpl: PermissionCacheFetch = async (input, init) => {
@@ -56,8 +56,9 @@ describe('auth permission check + cache-store', () => {
   let adminOrgId: string | null = null;
 
   test('setup auth with in-process cache-store fetch', async () => {
+    testDb = await createTestDatabase('auth_cache');
     ctx = await createAuth({
-      databasePath: dbPath,
+      databaseUrl: testDb.url,
       baseURL: 'http://127.0.0.1:6110',
       secret: 'test-secret-at-least-32-characters-long!!',
       permissionCache: {
@@ -88,7 +89,7 @@ describe('auth permission check + cache-store', () => {
     adminOrgId = body.orgId;
   });
 
-  test('miss → SQLite then cache hit on second check', async () => {
+  test('miss → Postgres then cache hit on second check', async () => {
     const first = await handleAuthRequest(
       ctx,
       new Request('http://127.0.0.1:6110/permissions/check', {
@@ -110,7 +111,7 @@ describe('auth permission check + cache-store', () => {
     const key = permissionCacheKey(cacheUser, PERMISSION_ADMIN_ONLY);
     expect(await memory.get(key)).toEqual({ allowed: true });
 
-    // Overwrite cache to prove subsequent reads skip SQLite.
+    // Overwrite cache to prove subsequent reads skip Postgres.
     await memory.set(key, { allowed: false }, 30);
 
     const second = await handleAuthRequest(
@@ -131,13 +132,14 @@ describe('auth permission check + cache-store', () => {
     });
   });
 
-  test('cache-store down → still returns SQLite result', async () => {
+  test('cache-store down → still returns Postgres result', async () => {
     const downFetch: PermissionCacheFetch = async () => {
       throw new Error('connection refused');
     };
 
+    const downDb = await createTestDatabase('auth_cache_down');
     const downCtx = await createAuth({
-      databasePath: join(dir, 'auth-down.sqlite'),
+      databaseUrl: downDb.url,
       baseURL: 'http://127.0.0.1:6110',
       secret: 'test-secret-at-least-32-characters-long!!',
       permissionCache: {
@@ -146,41 +148,44 @@ describe('auth permission check + cache-store', () => {
       },
     });
 
-    const signIn = await handleAuthRequest(
-      downCtx,
-      new Request('http://127.0.0.1:6110/sign-in', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email: DEMO_ADMIN.email,
-          password: DEMO_ADMIN.password,
+    try {
+      const signIn = await handleAuthRequest(
+        downCtx,
+        new Request('http://127.0.0.1:6110/sign-in', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            email: DEMO_ADMIN.email,
+            password: DEMO_ADMIN.password,
+          }),
         }),
-      }),
-    );
-    const cookie = cookieHeaderFrom(signIn);
+      );
+      const cookie = cookieHeaderFrom(signIn);
 
-    const check = await handleAuthRequest(
-      downCtx,
-      new Request('http://127.0.0.1:6110/permissions/check', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          cookie,
-        },
-        body: JSON.stringify({ permission: PERMISSION_ADMIN_ONLY }),
-      }),
-    );
-    expect(check.status).toBe(200);
-    expect(await check.json()).toEqual({
-      allowed: true,
-      permission: PERMISSION_ADMIN_ONLY,
-    });
-
-    await downCtx.close();
+      const check = await handleAuthRequest(
+        downCtx,
+        new Request('http://127.0.0.1:6110/permissions/check', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            cookie,
+          },
+          body: JSON.stringify({ permission: PERMISSION_ADMIN_ONLY }),
+        }),
+      );
+      expect(check.status).toBe(200);
+      expect(await check.json()).toEqual({
+        allowed: true,
+        permission: PERMISSION_ADMIN_ONLY,
+      });
+    } finally {
+      await downCtx.close();
+      await downDb.drop();
+    }
   });
 
   afterAll(async () => {
     await ctx?.close();
-    rmSync(dir, { recursive: true, force: true });
+    await testDb?.drop();
   });
 });

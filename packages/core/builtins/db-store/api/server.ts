@@ -10,7 +10,6 @@ const port = env.AGENT_OS_EXT_DB_STORE_PORT ?? DB_STORE_PORT;
 
 const ctx = await createDb({
   databaseUrl: env.AGENT_OS_EXT_DB_STORE_DATABASE_URL,
-  databasePath: env.AGENT_OS_EXT_DB_STORE_PATH,
 });
 
 const pruneIntervalMs =

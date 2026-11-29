@@ -1,10 +1,6 @@
-import { mkdirSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { sso, type SSOOptions } from '@better-auth/sso';
 import { betterAuth, type Auth, type BetterAuthOptions } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
-import { Database } from 'bun:sqlite';
 import { Pool } from 'pg';
 
 import {
@@ -35,19 +31,16 @@ import {
   type AuthSsoEnv,
 } from './sso-config';
 
-/** @deprecated Prefer AuthDb; kept for callers that typed the old SQLite handle. */
-export type AuthSqlite = Database;
-
 type BetterAuthSendResetPassword = NonNullable<
   NonNullable<BetterAuthOptions['emailAndPassword']>['sendResetPassword']
 >;
 
 export type CreateAuthOptions = {
   /**
-   * SQLite path, `:memory:` for tests, or a `postgres://` / `postgresql://` URL.
+   * Postgres connection URL (`postgres://` / `postgresql://`).
    * Override for `AGENT_OS_EXT_AUTH_DB`.
    */
-  databasePath?: string;
+  databaseUrl?: string;
   baseURL?: string;
   secret?: string;
   /**
@@ -92,29 +85,10 @@ export function isPostgresUrl(url: string): boolean {
   return url.startsWith('postgres://') || url.startsWith('postgresql://');
 }
 
-/** Default local store: `~/.agentos/store/auth.sqlite` (override with AGENT_OS_EXT_AUTH_DB). */
-function defaultDatabasePath(): string {
-  return join(homedir(), '.agentos', 'store', 'auth.sqlite');
-}
-
-function openSqlite(databasePath: string): Database {
-  if (databasePath !== ':memory:') {
-    mkdirSync(join(databasePath, '..'), { recursive: true });
-  }
-  return new Database(databasePath);
-}
-
 async function findUserIdByEmail(
   db: AuthDb,
   email: string,
 ): Promise<string | null> {
-  if (db.dialect === 'sqlite') {
-    const row = db.client
-      .prepare(`SELECT id FROM user WHERE email = ? LIMIT 1`)
-      .get(email) as { id: string } | null;
-    return row?.id ?? null;
-  }
-
   const result = await db.client.query<{ id: string }>(
     `SELECT id FROM "user" WHERE email = $1 LIMIT 1`,
     [email],
@@ -151,7 +125,7 @@ async function seedDemoUser(
 }
 
 /**
- * Build Better Auth + local RBAC store (SQLite default; Postgres via URL).
+ * Build Better Auth + RBAC/org store on Postgres.
  * Includes Better Auth SSO plugin (OIDC/SAML); email/password remains enabled.
  */
 export async function createAuth(
@@ -166,31 +140,19 @@ export async function createAuth(
     throw new Error('AGENT_OS_EXT_AUTH_SECRET is required');
   }
 
-  const databasePath = options.databasePath ?? defaultDatabasePath();
-  const postgres = isPostgresUrl(databasePath);
-
-  let database: BetterAuthOptions['database'];
-  let db: AuthDb;
-  let dialect: AuthDialect;
-  let close: () => Promise<void>;
-
-  if (postgres) {
-    const pool = new Pool({ connectionString: databasePath, max: 4 });
-    database = pool;
-    db = { dialect: 'postgres', client: pool };
-    dialect = 'postgres';
-    close = async () => {
-      await pool.end();
-    };
-  } else {
-    const sqlite = openSqlite(databasePath);
-    database = sqlite;
-    db = { dialect: 'sqlite', client: sqlite };
-    dialect = 'sqlite';
-    close = async () => {
-      sqlite.close();
-    };
+  const databaseUrl = (options.databaseUrl ?? env.AGENT_OS_EXT_AUTH_DB)?.trim();
+  if (!databaseUrl || !isPostgresUrl(databaseUrl)) {
+    throw new Error(
+      'AGENT_OS_EXT_AUTH_DB must be a postgres:// or postgresql:// URL',
+    );
   }
+
+  const pool = new Pool({ connectionString: databaseUrl, max: 4 });
+  const db: AuthDb = { dialect: 'postgres', client: pool };
+  const dialect: AuthDialect = 'postgres';
+  const close = async () => {
+    await pool.end();
+  };
 
   const baseURL = options.baseURL ?? `http://127.0.0.1:${AUTH_PORT}`;
   const appOrigin =
@@ -228,7 +190,7 @@ export async function createAuth(
   ];
 
   const betterAuthOptions: BetterAuthOptions = {
-    database,
+    database: pool,
     baseURL,
     /**
      * Gateway proxies `/api/ext/auth/*` → Bun paths at `/`. Use `/` so SSO

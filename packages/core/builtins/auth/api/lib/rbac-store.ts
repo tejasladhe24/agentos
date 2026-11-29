@@ -1,4 +1,3 @@
-import type { Database } from 'bun:sqlite';
 import type { Pool } from 'pg';
 
 import {
@@ -15,11 +14,9 @@ import {
   PERMISSION_SECRETS_WRITE,
 } from './constants';
 
-export type AuthDialect = 'sqlite' | 'postgres';
+export type AuthDialect = 'postgres';
 
-export type AuthDb =
-  | { dialect: 'sqlite'; client: Database }
-  | { dialect: 'postgres'; client: Pool };
+export type AuthDb = { dialect: 'postgres'; client: Pool };
 
 export type RolePermissionRow = {
   role: string;
@@ -28,22 +25,6 @@ export type RolePermissionRow = {
 
 /** Ensure RBAC tables exist on the shared auth connection. */
 export async function ensureRbacSchema(db: AuthDb): Promise<void> {
-  if (db.dialect === 'sqlite') {
-    db.client.exec(`
-      CREATE TABLE IF NOT EXISTS user_roles (
-        user_id TEXT NOT NULL,
-        role TEXT NOT NULL,
-        PRIMARY KEY (user_id, role)
-      );
-      CREATE TABLE IF NOT EXISTS role_permissions (
-        role TEXT NOT NULL,
-        permission TEXT NOT NULL,
-        PRIMARY KEY (role, permission)
-      );
-    `);
-    return;
-  }
-
   await db.client.query(`
     CREATE TABLE IF NOT EXISTS user_roles (
       user_id TEXT NOT NULL,
@@ -103,16 +84,6 @@ export async function seedRolePermissions(db: AuthDb): Promise<void> {
     ['external_viewer', 'auth.session.read'],
   ];
 
-  if (db.dialect === 'sqlite') {
-    const insert = db.client.prepare(
-      `INSERT OR IGNORE INTO role_permissions (role, permission) VALUES (?, ?)`,
-    );
-    for (const [role, permission] of rows) {
-      insert.run(role, permission);
-    }
-    return;
-  }
-
   for (const [role, permission] of rows) {
     await db.client.query(
       `INSERT INTO role_permissions (role, permission) VALUES ($1, $2)
@@ -127,13 +98,6 @@ export async function assignUserRole(
   userId: string,
   role: string,
 ): Promise<void> {
-  if (db.dialect === 'sqlite') {
-    db.client
-      .prepare(`INSERT OR IGNORE INTO user_roles (user_id, role) VALUES (?, ?)`)
-      .run(userId, role);
-    return;
-  }
-
   await db.client.query(
     `INSERT INTO user_roles (user_id, role) VALUES ($1, $2)
      ON CONFLICT DO NOTHING`,
@@ -146,13 +110,6 @@ export async function listGlobalRolesForUser(
   db: AuthDb,
   userId: string,
 ): Promise<string[]> {
-  if (db.dialect === 'sqlite') {
-    const rows = db.client
-      .prepare(`SELECT role FROM user_roles WHERE user_id = ?`)
-      .all(userId) as Array<{ role: string }>;
-    return rows.map((r) => r.role);
-  }
-
   const result = await db.client.query<{ role: string }>(
     `SELECT role FROM user_roles WHERE user_id = $1`,
     [userId],
@@ -174,21 +131,11 @@ export async function listRolesForUser(
     return global;
   }
 
-  let orgRole: string | null = null;
-  if (db.dialect === 'sqlite') {
-    const row = db.client
-      .prepare(
-        `SELECT role FROM org_members WHERE org_id = ? AND user_id = ? LIMIT 1`,
-      )
-      .get(orgId, userId) as { role: string } | null;
-    orgRole = row?.role ?? null;
-  } else {
-    const result = await db.client.query<{ role: string }>(
-      `SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2 LIMIT 1`,
-      [orgId, userId],
-    );
-    orgRole = result.rows[0]?.role ?? null;
-  }
+  const result = await db.client.query<{ role: string }>(
+    `SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2 LIMIT 1`,
+    [orgId, userId],
+  );
+  const orgRole = result.rows[0]?.role ?? null;
 
   if (!orgRole) {
     return global;
@@ -208,20 +155,6 @@ export async function userHasPermission(
     return false;
   }
 
-  if (db.dialect === 'sqlite') {
-    const placeholders = roles.map(() => '?').join(', ');
-    const row = db.client
-      .prepare(
-        `SELECT 1 AS ok
-         FROM role_permissions
-         WHERE role IN (${placeholders})
-           AND (permission = ? OR permission = ?)
-         LIMIT 1`,
-      )
-      .get(...roles, permission, PERMISSION_ALL) as { ok: number } | null;
-    return row != null;
-  }
-
   const result = await db.client.query(
     `SELECT 1 AS ok
      FROM role_permissions
@@ -237,14 +170,6 @@ export async function userHasPermission(
 export async function listRolePermissions(
   db: AuthDb,
 ): Promise<RolePermissionRow[]> {
-  if (db.dialect === 'sqlite') {
-    return db.client
-      .prepare(
-        `SELECT role, permission FROM role_permissions ORDER BY role, permission`,
-      )
-      .all() as RolePermissionRow[];
-  }
-
   const result = await db.client.query<RolePermissionRow>(
     `SELECT role, permission FROM role_permissions ORDER BY role, permission`,
   );
@@ -274,19 +199,6 @@ export async function setRolePermissions(
     ...new Set(permissions.map((p) => p.trim()).filter((p) => p.length > 0)),
   ];
 
-  if (db.dialect === 'sqlite') {
-    db.client
-      .prepare(`DELETE FROM role_permissions WHERE role = ?`)
-      .run(trimmed);
-    const insert = db.client.prepare(
-      `INSERT INTO role_permissions (role, permission) VALUES (?, ?)`,
-    );
-    for (const permission of unique) {
-      insert.run(trimmed, permission);
-    }
-    return;
-  }
-
   await db.client.query(`DELETE FROM role_permissions WHERE role = $1`, [
     trimmed,
   ]);
@@ -302,13 +214,6 @@ export async function setRolePermissions(
 export async function deleteRole(db: AuthDb, role: string): Promise<boolean> {
   const trimmed = role.trim();
   if (!trimmed) return false;
-
-  if (db.dialect === 'sqlite') {
-    const result = db.client
-      .prepare(`DELETE FROM role_permissions WHERE role = ?`)
-      .run(trimmed);
-    return result.changes > 0;
-  }
 
   const result = await db.client.query(
     `DELETE FROM role_permissions WHERE role = $1`,

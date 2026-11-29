@@ -5,6 +5,7 @@ import {
   isPostgresUrl,
 } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
+import { createTestDatabase } from '@agentos/core/builtins/db-store/tests/pg-test-db';
 
 describe('isPostgresUrl', () => {
   test('detects postgres and postgresql schemes', () => {
@@ -16,16 +17,29 @@ describe('isPostgresUrl', () => {
   });
 });
 
-const postgresUrl = Bun.env.AGENT_OS_EXT_AUTH_DB;
-const runPostgres =
-  typeof postgresUrl === 'string' && isPostgresUrl(postgresUrl);
+describe('createAuth postgres backend', () => {
+  test('rejects missing or non-Postgres URLs', async () => {
+    await expect(
+      createAuth({
+        env: {},
+        secret: 'test-secret-at-least-32-characters-long!!',
+      }),
+    ).rejects.toThrow(/AGENT_OS_EXT_AUTH_DB/);
 
-describe.skipIf(!runPostgres)('createAuth postgres backend', () => {
+    await expect(
+      createAuth({
+        databaseUrl: '/tmp/auth.sqlite',
+        secret: 'test-secret-at-least-32-characters-long!!',
+      }),
+    ).rejects.toThrow(/AGENT_OS_EXT_AUTH_DB/);
+  });
+
   test(
     'boots, signs up, and checks permissions on Postgres',
     async () => {
+      const testDb = await createTestDatabase('auth_pg');
       const ctx = await createAuth({
-        databasePath: postgresUrl,
+        databaseUrl: testDb.url,
         baseURL: 'http://127.0.0.1:6110',
         secret: 'test-secret-at-least-32-characters-long!!',
         seedDemoUsers: false,
@@ -93,6 +107,7 @@ describe.skipIf(!runPostgres)('createAuth postgres backend', () => {
         });
       } finally {
         await ctx.close();
+        await testDb.drop();
       }
     },
     { timeout: 60_000 },

@@ -3,6 +3,10 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { ORG_ID_HEADER } from '@agentos/core/builtins/db-store/api/lib/constants';
 import { createDb } from '@agentos/core/builtins/db-store/api/lib/create-db';
 import { handleDbStoreRequest } from '@agentos/core/builtins/db-store/api/lib/handle-request';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@agentos/core/builtins/db-store/tests/pg-test-db';
 
 const ORG_A = 'org-a';
 const ORG_B = 'org-b';
@@ -15,18 +19,30 @@ function orgHeaders(orgId: string): HeadersInit {
 }
 
 describe('builtin db-store server', () => {
+  let testDb: TestDatabase;
   let ctx: Awaited<ReturnType<typeof createDb>>;
 
-  test('boots with in-memory sqlite and health OK', async () => {
-    ctx = await createDb({ databasePath: ':memory:' });
-    expect(ctx.dialect).toBe('sqlite');
+  test('rejects missing or non-Postgres database URLs', async () => {
+    await expect(createDb({})).rejects.toThrow(/postgres/i);
+    await expect(createDb({ databaseUrl: ':memory:' })).rejects.toThrow(
+      /postgres/i,
+    );
+    await expect(
+      createDb({ databaseUrl: 'file:/tmp/db-store.sqlite' }),
+    ).rejects.toThrow(/postgres/i);
+  });
+
+  test('boots on Postgres and health OK', async () => {
+    testDb = await createTestDatabase('db_store');
+    ctx = await createDb({ databaseUrl: testDb.url });
+    expect(ctx.dialect).toBe('postgres');
 
     const health = await handleDbStoreRequest(
       ctx,
       new Request('http://127.0.0.1:6111/health'),
     );
     expect(health.status).toBe(200);
-    expect(await health.json()).toEqual({ ok: true, dialect: 'sqlite' });
+    expect(await health.json()).toEqual({ ok: true, dialect: 'postgres' });
   });
 
   test('tenant collection without org context → 401', async () => {
@@ -790,7 +806,8 @@ describe('builtin db-store server', () => {
     }
   });
 
-  afterAll(() => {
-    ctx?.close();
+  afterAll(async () => {
+    await ctx?.close();
+    await testDb?.drop();
   });
 });
