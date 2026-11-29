@@ -14,21 +14,21 @@ Run the **ticket reconciliation** process for the Shell UI, event-bus, auth, and
 
 Verified against git history on `dev`. **150** stays in `in-progress/` (WIP on `feat/150-default-org-on-signup`, not merged). Nothing else in `todo/` is implemented; those tickets stay in `todo/`.
 
-| Ticket  | Title                                                         | Commit / PR                |
-| ------- | ------------------------------------------------------------- | -------------------------- |
-| **136** | Full-page Approvals and Extensions Manager                    | `2044369` feat(136) (#132) |
-| **137** | Global right sheet contribution (`ui/right-sheet`)            | `c282fea` feat(137) (#129) |
-| **138** | Notifications right-sheet inbox UI                            | `cc8f79f` feat(138) (#131) |
-| **139** | Extension errors/warnings → notifications inbox               | `f79c608` feat(139) (#130) |
-| **141** | Events builtin auth + org scope                               | `8841f76` feat(141) (#135) |
-| **142** | Shell-brokered extension UI event bus                         | `f18f175` feat(142) (#136) |
-| **143** | Replace `BroadcastChannel` with bus-backed shared state       | `cd2e276` feat(143) (#137) |
-| **144** | Remove cross-extension direct calls                           | `b9f5ffd` feat(144) (#138) |
-| **145** | Frontend performance (HITL events, lazy frames, theme)        | `8e10a9e` feat(145) (#139) |
-| **146** | UI and code consistency cleanup                               | `233ccad` feat(146) (#140) |
-| **147** | Auth email verification                                       | `a0fbb25` feat(147) (#142) |
-| **148** | Postgres-only storage (remove SQLite defaults)                | `bcdf55c` feat(148) (#143) |
-| **149** | Forward email/SMS provider env; fail closed without provider  | `eb45f5b` fix(149) (#144)  |
+| Ticket  | Title                                                        | Commit / PR                |
+| ------- | ------------------------------------------------------------ | -------------------------- |
+| **136** | Full-page Approvals and Extensions Manager                   | `2044369` feat(136) (#132) |
+| **137** | Global right sheet contribution (`ui/right-sheet`)           | `c282fea` feat(137) (#129) |
+| **138** | Notifications right-sheet inbox UI                           | `cc8f79f` feat(138) (#131) |
+| **139** | Extension errors/warnings → notifications inbox              | `f79c608` feat(139) (#130) |
+| **141** | Events builtin auth + org scope                              | `8841f76` feat(141) (#135) |
+| **142** | Shell-brokered extension UI event bus                        | `f18f175` feat(142) (#136) |
+| **143** | Replace `BroadcastChannel` with bus-backed shared state      | `cd2e276` feat(143) (#137) |
+| **144** | Remove cross-extension direct calls                          | `b9f5ffd` feat(144) (#138) |
+| **145** | Frontend performance (HITL events, lazy frames, theme)       | `8e10a9e` feat(145) (#139) |
+| **146** | UI and code consistency cleanup                              | `233ccad` feat(146) (#140) |
+| **147** | Auth email verification                                      | `a0fbb25` feat(147) (#142) |
+| **148** | Postgres-only storage (remove SQLite defaults)               | `bcdf55c` feat(148) (#143) |
+| **149** | Forward email/SMS provider env; fail closed without provider | `eb45f5b` fix(149) (#144)  |
 
 Unchecked / partial boxes left as-is in the moved files:
 
