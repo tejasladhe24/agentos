@@ -81,6 +81,7 @@ import {
 } from '@agentos/ui/components/table';
 
 import type { AccountOrgInvite, AccountOrgMember } from '../lib/account-types';
+import { formatAccountLabel } from '../lib/format-account-label';
 
 const inviteMemberSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
@@ -102,6 +103,13 @@ export type AccountMembersSectionProps = {
   onRevokeInvite?: (inviteId: string) => Promise<void>;
   onChangeMemberRole?: (userId: string, role: string) => Promise<void>;
   onRemoveMember?: (userId: string) => Promise<void>;
+  /** Start impersonation for an eligible member (ticket 160). */
+  onImpersonate?: (userId: string) => Promise<void>;
+  /**
+   * When set, "View as" appears for members that return true.
+   * `system_admin` → any non-self; `org_admin` → same-org `org_member` only.
+   */
+  canImpersonateMember?: (member: AccountOrgMember) => boolean;
 };
 
 export function AccountMembersSection({
@@ -115,6 +123,8 @@ export function AccountMembersSection({
   onRevokeInvite,
   onChangeMemberRole,
   onRemoveMember,
+  onImpersonate,
+  canImpersonateMember,
 }: AccountMembersSectionProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -143,7 +153,7 @@ export function AccountMembersSection({
   const disabled = busy || pending;
   const roleItems = availableRoles.map((role) => ({
     value: role,
-    label: role,
+    label: formatAccountLabel(role),
   }));
   const defaultInviteRole = availableRoles.includes('org_member')
     ? 'org_member'
@@ -283,7 +293,7 @@ export function AccountMembersSection({
         <div className="flex flex-col gap-1">
           <FieldLegend>Members</FieldLegend>
           <FieldDescription>
-            Members of the active organization and their assigned roles.
+            Members of the active organization and their assigned roles
           </FieldDescription>
         </div>
         {isAdmin && onInviteMember ? (
@@ -310,7 +320,7 @@ export function AccountMembersSection({
 
       <FieldGroup>
         {!hasAnyRows ? (
-          <FieldDescription>No members found.</FieldDescription>
+          <FieldDescription>No members found</FieldDescription>
         ) : (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
@@ -379,7 +389,7 @@ export function AccountMembersSection({
                         </DropdownMenuRadioItem>
                         {filterRoles.map((role) => (
                           <DropdownMenuRadioItem key={role} value={role}>
-                            {role}
+                            {formatAccountLabel(role)}
                           </DropdownMenuRadioItem>
                         ))}
                       </DropdownMenuRadioGroup>
@@ -481,7 +491,9 @@ export function AccountMembersSection({
                               </div>
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline">{member.role}</Badge>
+                              <Badge variant="outline">
+                                {formatAccountLabel(member.role)}
+                              </Badge>
                             </TableCell>
                             {isAdmin ? (
                               <TableCell className="text-right">
@@ -501,6 +513,28 @@ export function AccountMembersSection({
                                     <DotsThreeIcon className="size-4" />
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end">
+                                    {onImpersonate &&
+                                    canImpersonateMember?.(member) &&
+                                    !isSelf ? (
+                                      <DropdownMenuItem
+                                        data-slot="member-view-as"
+                                        onClick={() => {
+                                          setLocalError(null);
+                                          setPending(true);
+                                          void onImpersonate(member.userId)
+                                            .catch((err: unknown) => {
+                                              setLocalError(
+                                                err instanceof Error
+                                                  ? err.message
+                                                  : 'View as failed',
+                                              );
+                                            })
+                                            .finally(() => setPending(false));
+                                        }}
+                                      >
+                                        View as
+                                      </DropdownMenuItem>
+                                    ) : null}
                                     {onChangeMemberRole ? (
                                       <DropdownMenuItem
                                         onClick={() => {
@@ -555,7 +589,9 @@ export function AccountMembersSection({
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{invite.role}</Badge>
+                            <Badge variant="outline">
+                              {formatAccountLabel(invite.role)}
+                            </Badge>
                           </TableCell>
                           {isAdmin ? (
                             <TableCell className="text-right">
@@ -625,7 +661,7 @@ export function AccountMembersSection({
               <DialogTitle>Invite member</DialogTitle>
               <DialogDescription>
                 Add an existing user immediately or create a pending invite for
-                when they sign up.
+                when they sign up
               </DialogDescription>
             </DialogHeader>
             <inviteForm.Subscribe selector={(state) => state.isSubmitting}>
@@ -758,7 +794,7 @@ export function AccountMembersSection({
             <DialogHeader>
               <DialogTitle>Change member role</DialogTitle>
               <DialogDescription>
-                Select a new role for {roleMember?.name} ({roleMember?.email}).
+                Select a new role for {roleMember?.name} ({roleMember?.email})
               </DialogDescription>
             </DialogHeader>
             <roleForm.Subscribe selector={(state) => state.isSubmitting}>
@@ -848,7 +884,7 @@ export function AccountMembersSection({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {removingMember?.email} will lose access to this organization and
-              their personal secrets in this workspace will be purged.
+              their personal secrets in this workspace will be purged
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -876,7 +912,7 @@ export function AccountMembersSection({
               Revoke invite for {revokingInvite?.email}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              They will no longer be automatically added when they sign up.
+              They will no longer be automatically added when they sign up
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

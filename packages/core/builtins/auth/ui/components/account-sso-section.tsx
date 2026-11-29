@@ -9,6 +9,7 @@ import {
   FieldGroup,
   FieldLabel,
   FieldLegend,
+  FieldSeparator,
   FieldSet,
 } from '@agentos/ui/components/field';
 import {
@@ -25,12 +26,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@agentos/ui/components/select';
-import { Separator } from '@agentos/ui/components/separator';
 import type {
   AccountSsoConnection,
   AccountSsoDomain,
   AccountSsoPolicy,
 } from '../lib/account-types';
+import { formatAccountLabel } from '../lib/format-account-label';
 
 type Props = {
   busy?: boolean;
@@ -74,6 +75,19 @@ export function AccountSsoSection(props: Props) {
   const [verifyDomain, setVerifyDomain] = useState('');
   const [verifyToken, setVerifyToken] = useState('');
 
+  const providerTypeItems = [
+    { value: 'oidc', label: formatAccountLabel('oidc') },
+    { value: 'saml', label: formatAccountLabel('saml') },
+  ] as const;
+  const defaultRoleItems = [
+    { value: 'org_member', label: formatAccountLabel('org_member') },
+    { value: 'org_admin', label: formatAccountLabel('org_admin') },
+  ] as const;
+  const policyItems = [
+    { value: 'required', label: 'SSO required' },
+    { value: 'allowed', label: 'Password allowed' },
+  ] as const;
+
   async function run(action: () => Promise<void>) {
     setError(null);
     try {
@@ -88,45 +102,49 @@ export function AccountSsoSection(props: Props) {
       <FieldLegend>Single sign-on</FieldLegend>
       <FieldDescription>
         Configure provider connections, domain routing, and sign-in enforcement
-        for this organization.
+        for this organization
       </FieldDescription>
       {error ? <FieldError>{error}</FieldError> : null}
 
       <FieldGroup className="gap-6">
-        <div className="rounded-md border border-border p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground">
-                Password sign-in policy
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Require SSO for users on verified organization domains.
-              </p>
-            </div>
-            <Select
-              value={props.policy?.ssoRequired ? 'required' : 'allowed'}
-              onValueChange={(value) =>
-                void run(() => props.onSetSsoRequired(value === 'required'))
-              }
-            >
-              <SelectTrigger className="w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="required">SSO required</SelectItem>
-                <SelectItem value="allowed">Password allowed</SelectItem>
-              </SelectContent>
-            </Select>
+        <div className="flex items-center justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">
+              Password sign-in policy
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Require SSO for users on verified organization domains
+            </p>
           </div>
+          <Select
+            items={[...policyItems]}
+            value={props.policy?.ssoRequired ? 'required' : 'allowed'}
+            onValueChange={(value) =>
+              void run(() => props.onSetSsoRequired(value === 'required'))
+            }
+          >
+            <SelectTrigger className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {policyItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
-        <div className="rounded-md border border-border p-4">
-          <div className="mb-3 space-y-1">
+        <FieldSeparator />
+
+        <div className="space-y-3">
+          <div className="space-y-1">
             <p className="text-sm font-medium text-foreground">
               Add connection
             </p>
             <p className="text-xs text-muted-foreground">
-              Create an OIDC or SAML provider and map it to a domain.
+              Create an OIDC or SAML provider and map it to a domain
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -152,6 +170,7 @@ export function AccountSsoSection(props: Props) {
             <Field>
               <FieldLabel>Provider type</FieldLabel>
               <Select
+                items={[...providerTypeItems]}
                 value={providerType}
                 onValueChange={(v) => setProviderType(v as 'oidc' | 'saml')}
               >
@@ -159,8 +178,11 @@ export function AccountSsoSection(props: Props) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="oidc">OIDC</SelectItem>
-                  <SelectItem value="saml">SAML</SelectItem>
+                  {providerTypeItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Field>
@@ -202,76 +224,82 @@ export function AccountSsoSection(props: Props) {
             <Field>
               <FieldLabel>Default role</FieldLabel>
               <Select
+                items={[...defaultRoleItems]}
                 value={defaultRole}
                 onValueChange={(value) => setDefaultRole(value ?? 'org_member')}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="org_member" />
+                  <SelectValue placeholder="Org Member" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="org_member">org_member</SelectItem>
-                  <SelectItem value="org_admin">org_admin</SelectItem>
+                  {defaultRoleItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Field>
           </div>
-          <div className="mt-3">
-            <Button
-              type="button"
-              size="sm"
-              disabled={props.busy}
-              onClick={() =>
-                void run(async () => {
-                  await props.onCreateConnection({
-                    name,
-                    providerId,
-                    providerType,
-                    domain,
-                    issuer,
-                    clientId,
-                    clientSecret,
-                    samlMetadataUrl,
-                    defaultRole,
-                  });
-                  setName('');
-                  setProviderId('');
-                  setDomain('');
-                  setIssuer('');
-                  setClientId('');
-                  setClientSecret('');
-                  setSamlMetadataUrl('');
-                })
-              }
-            >
-              Save connection
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            disabled={props.busy}
+            onClick={() =>
+              void run(async () => {
+                await props.onCreateConnection({
+                  name,
+                  providerId,
+                  providerType,
+                  domain,
+                  issuer,
+                  clientId,
+                  clientSecret,
+                  samlMetadataUrl,
+                  defaultRole,
+                });
+                setName('');
+                setProviderId('');
+                setDomain('');
+                setIssuer('');
+                setClientId('');
+                setClientSecret('');
+                setSamlMetadataUrl('');
+              })
+            }
+          >
+            Save connection
+          </Button>
         </div>
 
-        <div className="rounded-md border border-border p-4">
-          <p className="mb-3 text-sm font-medium text-foreground">
+        <FieldSeparator />
+
+        <div className="space-y-3">
+          <p className="text-sm font-medium text-foreground">
             Existing connections
           </p>
-          <div className="space-y-2">
-            {props.connections.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No SSO connections yet.
-              </p>
-            ) : (
-              props.connections.map((connection) => (
-                <div
+          {props.connections.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No SSO connections yet
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {props.connections.map((connection) => (
+                <li
                   key={connection.providerId}
-                  className="flex items-center justify-between rounded-md border border-border px-3 py-2"
+                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-foreground">
                       {connection.name}
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Badge variant="outline">{connection.providerType}</Badge>
+                      <Badge variant="outline">
+                        {formatAccountLabel(connection.providerType)}
+                      </Badge>
                       <span>{connection.providerId}</span>
                       {connection.hasSecret ? (
-                        <Badge variant="outline">secret saved</Badge>
+                        <Badge variant="outline">Secret saved</Badge>
                       ) : null}
                     </div>
                   </div>
@@ -302,16 +330,23 @@ export function AccountSsoSection(props: Props) {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                </div>
-              ))
-            )}
-          </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        <div className="rounded-md border border-border p-4">
-          <p className="mb-3 text-sm font-medium text-foreground">
-            Domain routing
-          </p>
+        <FieldSeparator />
+
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">
+              Domain routing
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Map email domains to an SSO provider for discovery
+            </p>
+          </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field>
               <FieldLabel>Domain</FieldLabel>
@@ -329,39 +364,36 @@ export function AccountSsoSection(props: Props) {
               />
             </Field>
           </div>
-          <div className="mt-3">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={props.busy}
-              onClick={() =>
-                void run(async () => {
-                  await props.onAddDomain({
-                    domain: newDomain,
-                    ...(newDomainProviderId
-                      ? { providerId: newDomainProviderId }
-                      : {}),
-                  });
-                  setNewDomain('');
-                  setNewDomainProviderId('');
-                })
-              }
-            >
-              Add domain
-            </Button>
-          </div>
-          <Separator className="my-4" />
-          <div className="space-y-2">
-            {props.domains.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No mapped domains yet.
-              </p>
-            ) : (
-              props.domains.map((item) => (
-                <div
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={props.busy}
+            onClick={() =>
+              void run(async () => {
+                await props.onAddDomain({
+                  domain: newDomain,
+                  ...(newDomainProviderId
+                    ? { providerId: newDomainProviderId }
+                    : {}),
+                });
+                setNewDomain('');
+                setNewDomainProviderId('');
+              })
+            }
+          >
+            Add domain
+          </Button>
+          {props.domains.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No mapped domains yet
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {props.domains.map((item) => (
+                <li
                   key={item.id}
-                  className="flex items-start justify-between rounded-md border border-border px-3 py-2"
+                  className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-foreground">
@@ -369,7 +401,9 @@ export function AccountSsoSection(props: Props) {
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Badge variant={item.verifiedAt ? 'default' : 'outline'}>
-                        {item.verifiedAt ? 'verified' : 'pending'}
+                        {item.verifiedAt
+                          ? formatAccountLabel('verified')
+                          : formatAccountLabel('pending')}
                       </Badge>
                       <span>TXT: {item.verificationToken}</span>
                     </div>
@@ -399,16 +433,21 @@ export function AccountSsoSection(props: Props) {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                </div>
-              ))
-            )}
-          </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        <div className="rounded-md border border-border p-4">
-          <p className="mb-3 text-sm font-medium text-foreground">
-            Verify domain
-          </p>
+        <FieldSeparator />
+
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">Verify domain</p>
+            <p className="text-xs text-muted-foreground">
+              Confirm ownership with the DNS TXT token from domain routing
+            </p>
+          </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <Field>
               <FieldLabel>Domain</FieldLabel>
@@ -425,26 +464,24 @@ export function AccountSsoSection(props: Props) {
               />
             </Field>
           </div>
-          <div className="mt-3">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={props.busy}
-              onClick={() =>
-                void run(async () => {
-                  await props.onVerifyDomain({
-                    domain: verifyDomain,
-                    token: verifyToken,
-                  });
-                  setVerifyDomain('');
-                  setVerifyToken('');
-                })
-              }
-            >
-              Verify domain
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={props.busy}
+            onClick={() =>
+              void run(async () => {
+                await props.onVerifyDomain({
+                  domain: verifyDomain,
+                  token: verifyToken,
+                });
+                setVerifyDomain('');
+                setVerifyToken('');
+              })
+            }
+          >
+            Verify domain
+          </Button>
         </div>
       </FieldGroup>
     </FieldSet>

@@ -57,6 +57,7 @@ import {
   getOrgSsoConnectionByProviderId,
 } from './sso-org-store';
 import type { OrgJoinHitlClient } from './org-join-hitl';
+import { ensureImpersonationSchema } from './impersonation';
 
 type BetterAuthSendResetPassword = NonNullable<
   NonNullable<BetterAuthOptions['emailAndPassword']>['sendResetPassword']
@@ -340,6 +341,7 @@ export async function createAuth(
   await ensureOrgSchema(db);
   await ensureOrgSsoSchema(db);
   await ensurePermissionGroupsSchema(db);
+  await ensureImpersonationSchema(db);
   await migrateLegacyRoles(db);
   await seedRolePermissions(db);
 

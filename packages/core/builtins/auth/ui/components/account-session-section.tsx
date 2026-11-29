@@ -21,15 +21,13 @@ export function AccountSessionSection({
   return (
     <FieldSet data-slot="account-session">
       <FieldLegend>Session</FieldLegend>
-      <FieldDescription>
-        Manage your active authentication session.
-      </FieldDescription>
+      <FieldDescription>Manage your active session</FieldDescription>
       <FieldGroup>
         <Field orientation="horizontal" data-setting-entry="log-out">
           <FieldContent>
             <FieldTitle>Log Out</FieldTitle>
             <FieldDescription>
-              Sign out of this workspace on this device.
+              Sign out of this workspace on this device
             </FieldDescription>
           </FieldContent>
           <Button

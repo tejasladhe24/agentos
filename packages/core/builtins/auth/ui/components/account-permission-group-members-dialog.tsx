@@ -15,6 +15,7 @@ import type {
   AccountOrgMember,
   AccountPermissionGroup,
 } from '../lib/account-types';
+import { formatAccountLabel } from '../lib/format-account-label';
 import { isOrgAdminMembership } from './account-permission-groups-helpers';
 
 export type AccountPermissionGroupMembersDialogProps = {
@@ -58,13 +59,13 @@ export function AccountPermissionGroupMembersDialog({
           <DialogTitle>Members — {active?.name ?? 'Group'}</DialogTitle>
           <DialogDescription>
             Assign org members to this group. Org admins already have broad
-            access via role defaults (*).
+            access via role defaults (*)
           </DialogDescription>
         </DialogHeader>
         {membersError ? <FieldError>{membersError}</FieldError> : null}
         <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
           {members.length === 0 ? (
-            <FieldDescription>No org members.</FieldDescription>
+            <FieldDescription>No org members</FieldDescription>
           ) : (
             members.map((member) => {
               const assigned = (active?.memberUserIds ?? []).includes(
@@ -109,7 +110,7 @@ export function AccountPermissionGroupMembersDialog({
                       {member.name || member.email}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {member.email} · {member.role}
+                      {member.email} · {formatAccountLabel(member.role)}
                       {adminish ? ' (all-access via role)' : ''}
                     </span>
                   </span>

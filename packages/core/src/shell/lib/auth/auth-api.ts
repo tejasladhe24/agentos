@@ -7,11 +7,21 @@ export type AuthOrgMembership = {
   role: string;
 };
 
+export type AuthSessionActor = {
+  id: string;
+  email: string;
+  name: string;
+};
+
 export type AuthSessionView = {
   user: { id: string; email: string; name: string } | null;
   roles: string[];
   orgId?: string | null;
   orgs?: AuthOrgMembership[];
+  /** True while the cookie is an impersonation session (ticket 160). */
+  impersonating?: boolean;
+  actorUserId?: string | null;
+  actor?: AuthSessionActor | null;
 };
 
 export type AuthSessionOk = {
@@ -19,6 +29,9 @@ export type AuthSessionOk = {
   roles: string[];
   orgId: string | null;
   orgs: AuthOrgMembership[];
+  impersonating: boolean;
+  actorUserId: string | null;
+  actor: AuthSessionActor | null;
 };
 
 /** Sign-in refused because the account has not confirmed its email yet. */
@@ -69,12 +82,7 @@ export async function fetchAuthSession(): Promise<AuthSessionOk | null> {
   }
   const data = (await res.json()) as AuthSessionView;
   if (!data.user) return null;
-  return {
-    user: data.user,
-    roles: data.roles ?? [],
-    orgId: data.orgId ?? null,
-    orgs: data.orgs ?? [],
-  };
+  return sessionFromView(data);
 }
 
 export async function signInWithEmail(
@@ -94,12 +102,7 @@ export async function signInWithEmail(
   }
   const data = (await res.json()) as AuthSessionView;
   if (!data.user) throw new Error('Sign-in succeeded but no user');
-  return {
-    user: data.user,
-    roles: data.roles ?? [],
-    orgId: data.orgId ?? null,
-    orgs: data.orgs ?? [],
-  };
+  return sessionFromView(data);
 }
 
 export async function signUpWithEmail(input: {
@@ -123,12 +126,7 @@ export async function signUpWithEmail(input: {
   if (!data.user) throw new Error('Sign-up succeeded but no user');
   return {
     verificationRequired: false,
-    session: {
-      user: data.user,
-      roles: data.roles ?? [],
-      orgId: data.orgId ?? null,
-      orgs: data.orgs ?? [],
-    },
+    session: sessionFromView(data),
   };
 }
 
@@ -170,7 +168,34 @@ function sessionFromView(data: AuthSessionView): AuthSessionOk {
     roles: data.roles ?? [],
     orgId: data.orgId ?? null,
     orgs: data.orgs ?? [],
+    impersonating: data.impersonating === true,
+    actorUserId: data.actorUserId ?? null,
+    actor: data.actor ?? null,
   };
+}
+
+/** POST /impersonation/start — act as target user (ticket 160). */
+export async function startImpersonation(
+  userId: string,
+): Promise<AuthSessionOk> {
+  const res = await fetch(`${AUTH_API_BASE}/impersonation/start`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ userId }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return sessionFromView((await res.json()) as AuthSessionView);
+}
+
+/** POST /impersonation/stop — restore the real admin session (ticket 160). */
+export async function stopImpersonation(): Promise<AuthSessionOk> {
+  const res = await fetch(`${AUTH_API_BASE}/impersonation/stop`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return sessionFromView((await res.json()) as AuthSessionView);
 }
 
 /** POST /orgs — create org; creator becomes org_admin and active org switches. */

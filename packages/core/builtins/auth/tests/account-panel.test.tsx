@@ -100,8 +100,8 @@ describe('AccountPanel', () => {
       }),
     );
     expect(html).toContain('data-slot="account-roles"');
-    expect(html).toContain('system_admin');
-    expect(html).toContain('org_admin');
+    expect(html).toContain('System Admin');
+    expect(html).toContain('Org Admin');
     expect(html).not.toContain('data-slot="account-profile"');
   });
 
@@ -192,8 +192,8 @@ describe('AccountPanel', () => {
     expect(rolesNonAdmin).toContain('data-slot="roles-search"');
     expect(rolesNonAdmin).toContain('data-slot="roles-filter"');
     expect(rolesNonAdmin).toContain('data-slot="roles-sort"');
-    expect(rolesNonAdmin).toContain('org_admin');
-    expect(rolesNonAdmin).toContain('org_member');
+    expect(rolesNonAdmin).toContain('Org Admin');
+    expect(rolesNonAdmin).toContain('Org Member');
     expect(rolesNonAdmin).not.toContain('data-slot="role-row-actions"');
 
     // Org admins see roles read-only; product grants use Permission groups.
@@ -274,6 +274,8 @@ describe('AccountPanel', () => {
         onRevokeInvite: noopAsync,
         onChangeMemberRole: noopAsync,
         onRemoveMember: noopAsync,
+        onImpersonate: noopAsync,
+        canImpersonateMember: (m) => m.role === 'org_member',
       }),
     );
     expect(membersAdmin).toContain('data-slot="invite-member-trigger"');

@@ -50,12 +50,23 @@ export async function ensureRbacSchema(db: AuthDb): Promise<void> {
   `);
 }
 
+/** Pre-155 TrustDesk / alias role names — never show or keep as identity. */
+const LEGACY_ROLE_NAMES = [
+  'operator',
+  'admin',
+  'owner',
+  'member',
+  'viewer',
+  'reviewer',
+  'sales',
+] as const;
+
 /**
  * Migrate legacy TrustDesk-shaped roles → fixed three-role model (ticket 155).
  * Idempotent: safe to run on every boot.
  */
 export async function migrateLegacyRoles(db: AuthDb): Promise<void> {
-  // Global: operator / admin → system_admin
+  // Global: operator / admin → system_admin; drop other legacy globals
   await db.client.query(
     `INSERT INTO user_roles (user_id, role)
      SELECT DISTINCT user_id, $1
@@ -65,7 +76,7 @@ export async function migrateLegacyRoles(db: AuthDb): Promise<void> {
     [SYSTEM_ADMIN_ROLE, ['operator', 'admin']],
   );
   await db.client.query(`DELETE FROM user_roles WHERE role = ANY($1::text[])`, [
-    ['operator', 'admin'],
+    [...LEGACY_ROLE_NAMES],
   ]);
 
   // Org membership: owner/admin → org_admin; member/viewer/reviewer/sales → org_member
@@ -108,7 +119,7 @@ export async function migrateLegacyRoles(db: AuthDb): Promise<void> {
   await db.client.query(
     `DELETE FROM role_permissions
      WHERE role = ANY($1::text[])`,
-    [['operator', 'admin', 'member', 'viewer', 'reviewer', 'sales', 'owner']],
+    [[...LEGACY_ROLE_NAMES]],
   );
 }
 
@@ -314,10 +325,13 @@ export async function listRolePermissions(
   return result.rows;
 }
 
-/** Distinct role names in the catalog. */
+/** Distinct role names in the catalog (legacy TrustDesk names hidden). */
 export async function listRoles(db: AuthDb): Promise<string[]> {
+  const legacy = new Set<string>(LEGACY_ROLE_NAMES);
   const rows = await listRolePermissions(db);
-  return [...new Set(rows.map((r) => r.role))].sort();
+  return [
+    ...new Set(rows.map((r) => r.role).filter((r) => !legacy.has(r))),
+  ].sort();
 }
 
 /**

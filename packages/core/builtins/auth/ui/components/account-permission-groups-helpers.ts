@@ -29,10 +29,68 @@ export function formatPermissionsSummary(
   return `${permissions.slice(0, 3).join(', ')} +${permissions.length - 3}`;
 }
 
+/** Split stored grants into catalog-backed ids vs unknown (advanced) paste. */
+export function partitionGroupPermissions(
+  catalog: readonly AccountPermissionCatalogResource[],
+  permissions: readonly string[],
+): { selected: string[]; leftovers: string[] } {
+  const catalogIds = new Set(
+    catalog.flatMap((r) => r.actions.map((a) => a.permission)),
+  );
+  const selected: string[] = [];
+  const leftovers: string[] = [];
+  for (const permission of [...new Set(permissions)]) {
+    if (catalogIds.has(permission)) selected.push(permission);
+    else leftovers.push(permission);
+  }
+  selected.sort();
+  leftovers.sort();
+  return { selected, leftovers };
+}
+
+export function togglePermission(
+  selected: readonly string[],
+  permission: string,
+  on: boolean,
+): string[] {
+  if (on) {
+    if (selected.includes(permission)) return [...selected];
+    return [...selected, permission].sort();
+  }
+  return selected.filter((p) => p !== permission);
+}
+
+export function setResourcePermissions(
+  selected: readonly string[],
+  resource: AccountPermissionCatalogResource,
+  on: boolean,
+): string[] {
+  const ids = new Set(resource.actions.map((a) => a.permission));
+  if (on) {
+    return [...new Set([...selected, ...ids])].sort();
+  }
+  return selected.filter((p) => !ids.has(p));
+}
+
+export function resourceSelectionState(
+  selected: readonly string[],
+  resource: AccountPermissionCatalogResource,
+): { checked: number; total: number; all: boolean; some: boolean } {
+  const total = resource.actions.length;
+  const checked = resource.actions.filter((a) =>
+    selected.includes(a.permission),
+  ).length;
+  return {
+    checked,
+    total,
+    all: total > 0 && checked === total,
+    some: checked > 0 && checked < total,
+  };
+}
+
 export const groupFormSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   description: z.string(),
-  resource: z.string(),
   advancedPermissions: z.string(),
 });
 

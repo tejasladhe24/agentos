@@ -34,11 +34,7 @@ function parseSsoPayload(body: string): {
   };
 }
 
-export function useAccountSso(
-  api: ApiLike,
-  notifications: NotificationsLike,
-  refreshOrgDetails: () => Promise<void>,
-) {
+export function useAccountSso(api: ApiLike, notifications: NotificationsLike) {
   const [ssoConnections, setSsoConnections] = useState<AccountSsoConnection[]>(
     [],
   );
@@ -86,10 +82,10 @@ export function useAccountSso(
           parseErrorBody(res.body, 'Failed to create SSO connection'),
         );
       }
-      await refreshOrgDetails();
+      await refreshSsoDetails();
       await notifications.show('SSO connection added', 'info');
     },
-    [api, notifications, refreshOrgDetails],
+    [api, notifications, refreshSsoDetails],
   );
 
   const onDeleteSsoConnection = useCallback(
@@ -103,10 +99,10 @@ export function useAccountSso(
           parseErrorBody(res.body, 'Failed to delete SSO connection'),
         );
       }
-      await refreshOrgDetails();
+      await refreshSsoDetails();
       await notifications.show('SSO connection deleted', 'info');
     },
-    [api, notifications, refreshOrgDetails],
+    [api, notifications, refreshSsoDetails],
   );
 
   const onAddSsoDomain = useCallback(
@@ -119,10 +115,10 @@ export function useAccountSso(
       if (!res.ok) {
         throw new Error(parseErrorBody(res.body, 'Failed to add SSO domain'));
       }
-      await refreshOrgDetails();
+      await refreshSsoDetails();
       await notifications.show('SSO domain added', 'info');
     },
-    [api, notifications, refreshOrgDetails],
+    [api, notifications, refreshSsoDetails],
   );
 
   const onVerifySsoDomain = useCallback(
@@ -137,10 +133,10 @@ export function useAccountSso(
           parseErrorBody(res.body, 'Failed to verify SSO domain'),
         );
       }
-      await refreshOrgDetails();
+      await refreshSsoDetails();
       await notifications.show('SSO domain verified', 'info');
     },
-    [api, notifications, refreshOrgDetails],
+    [api, notifications, refreshSsoDetails],
   );
 
   const onDeleteSsoDomain = useCallback(
@@ -156,10 +152,10 @@ export function useAccountSso(
           parseErrorBody(res.body, 'Failed to delete SSO domain'),
         );
       }
-      await refreshOrgDetails();
+      await refreshSsoDetails();
       await notifications.show('SSO domain deleted', 'info');
     },
-    [api, notifications, refreshOrgDetails],
+    [api, notifications, refreshSsoDetails],
   );
 
   const onSetSsoRequired = useCallback(
@@ -174,10 +170,18 @@ export function useAccountSso(
           parseErrorBody(res.body, 'Failed to update SSO policy'),
         );
       }
-      await refreshOrgDetails();
+      try {
+        const data = JSON.parse(res.body) as {
+          policy?: AccountSsoPolicy | null;
+        };
+        if (data.policy) setSsoPolicy(data.policy);
+      } catch {
+        // Fall through to a full SSO refresh below.
+      }
+      await refreshSsoDetails();
       await notifications.show('SSO policy updated', 'info');
     },
-    [api, notifications, refreshOrgDetails],
+    [api, notifications, refreshSsoDetails],
   );
 
   return {

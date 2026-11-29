@@ -61,6 +61,10 @@ export type AccountSessionView = {
   isSystemAdmin?: boolean;
   /** @deprecated Prefer `isSystemAdmin` (ticket 155). */
   isOperator?: boolean;
+  /** True while viewing as another user (ticket 160). */
+  impersonating?: boolean;
+  actorUserId?: string | null;
+  actor?: { id: string; email: string; name: string } | null;
   tenancy?: {
     orgs: 'single' | 'multi';
     orgSwitching: boolean;

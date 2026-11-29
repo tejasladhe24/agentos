@@ -29,6 +29,8 @@ describe('scan builtin auth', () => {
     expect(auth?.meta.settings?.map((s) => s.id)).toEqual([
       'profile',
       'organization',
+      'permissions',
+      'sso',
     ]);
   });
 });

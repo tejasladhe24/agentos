@@ -17,9 +17,11 @@ import {
 } from '@agentos/ui/components/field';
 import { LoadingState } from '@agentos/ui/components/loading-state';
 import { AccountOrganizationSettingsSection } from './components/account-organization-settings-section';
+import { AccountPermissionGroupsSection } from './components/account-permission-groups-section';
 import { AccountProfileSection } from './components/account-profile-section';
 import { AccountSecuritySection } from './components/account-security-section';
 import { AccountSessionSection } from './components/account-session-section';
+import { AccountSsoSettingsSection } from './components/account-sso-settings-section';
 import {
   isAdminSessionRoles,
   type AccountOrgInvite,
@@ -28,11 +30,16 @@ import {
   type AccountSessionView,
 } from './lib/account-types';
 import {
+  canImpersonateMember,
+  startImpersonationAndReload,
+} from './lib/account-impersonation';
+import {
   parseAuthSettingsSection,
   parseMembersPayload,
   parseRolesPayload,
   parseSession,
 } from './lib/parse-account-payloads';
+import { createToastFailures } from './lib/toast-failures';
 import { useAccountPermissionGroups } from './lib/use-account-permission-groups';
 import { useAccountSso } from './lib/use-account-sso';
 
@@ -40,7 +47,9 @@ import { useAccountSso } from './lib/use-account-sso';
  * Auth extension settings view — mounted by the Shell Settings host.
  *
  * - `profile`: Profile, Security, and Session
- * - `organization`: Organizations, Permission groups, Roles, and Members
+ * - `organization`: Organizations, Roles, Members
+ * - `permissions`: Permission groups + full-page policy editor
+ * - `sso`: Single sign-on connections, domains, and policy
  */
 export default function AuthSettings() {
   const api = useHostApi();
@@ -91,7 +100,7 @@ export default function AuthSettings() {
     onVerifySsoDomain,
     onDeleteSsoDomain,
     onSetSsoRequired,
-  } = useAccountSso(api, notifications, refreshOrgDetails);
+  } = useAccountSso(api, notifications);
 
   const {
     permissionGroups,
@@ -352,37 +361,20 @@ export default function AuthSettings() {
     }
   }
 
-  /**
-   * Account children render failures inline; also toast them so operational
-   * errors reach the notifications inbox. The error is rethrown so the child
-   * still shows its inline message.
-   */
-  const toastFailures =
-    <A extends unknown[], R>(action: (...args: A) => Promise<R>) =>
-    async (...args: A): Promise<R> => {
-      try {
-        return await action(...args);
-      } catch (err) {
-        void notifications.show(
-          err instanceof Error ? err.message : 'Account action failed',
-          'error',
-        );
-        throw err;
-      }
-    };
+  const toastFailures = createToastFailures(notifications);
 
-  const isAdmin = session
-    ? isAdminSessionRoles(session.roles) ||
-      session.isSystemAdmin === true ||
-      session.isOperator === true
-    : false;
+  const isAdmin = Boolean(
+    session &&
+    (isAdminSessionRoles(session.roles) ||
+      session.isSystemAdmin ||
+      session.isOperator),
+  );
   const tenancyOrgs = session?.tenancy?.orgs ?? 'multi';
   const canSwitchOrg =
     session?.tenancy?.orgSwitching ?? tenancyOrgs === 'multi';
   const canCreateOrg = isAdmin && tenancyOrgs === 'multi';
   const canManageSso =
-    session?.isSystemAdmin === true ||
-    session?.isOperator === true ||
+    Boolean(session?.isSystemAdmin || session?.isOperator) ||
     (isAdmin && (session?.tenancy?.orgAdminCan ?? []).includes('sso'));
 
   async function onRequestJoin(orgId: string) {
@@ -413,7 +405,7 @@ export default function AuthSettings() {
           <FieldLegend>Not signed in</FieldLegend>
           <FieldDescription>
             Open <span className="font-medium text-foreground">/login</span> to
-            authenticate.
+            authenticate
           </FieldDescription>
           {error ? <FieldError>{error}</FieldError> : null}
         </FieldSet>
@@ -439,22 +431,50 @@ export default function AuthSettings() {
                 onSignOut={toastFailures(onSignOut)}
               />
             </>
-          ) : (
+          ) : null}
+          {section === 'permissions' ? (
+            <AccountPermissionGroupsSection
+              groups={permissionGroups}
+              catalog={permissionCatalog}
+              members={members}
+              isAdmin={isAdmin}
+              busy={busy}
+              onRefreshGroup={toastFailures(onRefreshPermissionGroup)}
+              onCreateGroup={toastFailures(onCreatePermissionGroup)}
+              onUpdateGroup={toastFailures(onUpdatePermissionGroup)}
+              onSetGroupPermissions={toastFailures(
+                onSetPermissionGroupPermissions,
+              )}
+              onDeleteGroup={toastFailures(onDeletePermissionGroup)}
+              onAddMember={toastFailures(onAddPermissionGroupMember)}
+              onRemoveMember={toastFailures(onRemovePermissionGroupMember)}
+            />
+          ) : null}
+          {section === 'sso' ? (
+            <AccountSsoSettingsSection
+              canManageSso={canManageSso}
+              busy={busy}
+              connections={ssoConnections}
+              domains={ssoDomains}
+              policy={ssoPolicy}
+              onCreateConnection={toastFailures(onCreateSsoConnection)}
+              onDeleteConnection={toastFailures(onDeleteSsoConnection)}
+              onAddDomain={toastFailures(onAddSsoDomain)}
+              onVerifyDomain={toastFailures(onVerifySsoDomain)}
+              onDeleteDomain={toastFailures(onDeleteSsoDomain)}
+              onSetSsoRequired={toastFailures(onSetSsoRequired)}
+            />
+          ) : null}
+          {section === 'organization' ? (
             <AccountOrganizationSettingsSection
               session={session}
               isAdmin={isAdmin}
               canCreateOrg={canCreateOrg}
               canSwitchOrg={canSwitchOrg}
-              canManageSso={canManageSso}
               busy={busy}
               availableRoles={availableRoles}
-              permissionGroups={permissionGroups}
-              permissionCatalog={permissionCatalog}
               members={members}
               invites={invites}
-              ssoConnections={ssoConnections}
-              ssoDomains={ssoDomains}
-              ssoPolicy={ssoPolicy}
               onCreateOrg={toastFailures(onCreateOrg)}
               onSwitchOrg={toastFailures(onSwitchOrg)}
               onUpdateOrg={toastFailures(onUpdateOrg)}
@@ -462,31 +482,16 @@ export default function AuthSettings() {
               onRequestJoin={toastFailures(onRequestJoin)}
               onSaveRole={toastFailures(onSaveRole)}
               onDeleteRole={toastFailures(onDeleteRole)}
-              onRefreshPermissionGroup={toastFailures(onRefreshPermissionGroup)}
-              onCreatePermissionGroup={toastFailures(onCreatePermissionGroup)}
-              onUpdatePermissionGroup={toastFailures(onUpdatePermissionGroup)}
-              onSetPermissionGroupPermissions={toastFailures(
-                onSetPermissionGroupPermissions,
-              )}
-              onDeletePermissionGroup={toastFailures(onDeletePermissionGroup)}
-              onAddPermissionGroupMember={toastFailures(
-                onAddPermissionGroupMember,
-              )}
-              onRemovePermissionGroupMember={toastFailures(
-                onRemovePermissionGroupMember,
-              )}
               onInviteMember={toastFailures(onInviteMember)}
               onRevokeInvite={toastFailures(onRevokeInvite)}
               onChangeMemberRole={toastFailures(onChangeMemberRole)}
               onRemoveMember={toastFailures(onRemoveMember)}
-              onCreateSsoConnection={toastFailures(onCreateSsoConnection)}
-              onDeleteSsoConnection={toastFailures(onDeleteSsoConnection)}
-              onAddSsoDomain={toastFailures(onAddSsoDomain)}
-              onVerifySsoDomain={toastFailures(onVerifySsoDomain)}
-              onDeleteSsoDomain={toastFailures(onDeleteSsoDomain)}
-              onSetSsoRequired={toastFailures(onSetSsoRequired)}
+              onImpersonate={toastFailures((id) =>
+                startImpersonationAndReload(api, id),
+              )}
+              canImpersonateMember={(m) => canImpersonateMember(session, m)}
             />
-          )}
+          ) : null}
         </FieldGroup>
       )}
     </SettingsPage>

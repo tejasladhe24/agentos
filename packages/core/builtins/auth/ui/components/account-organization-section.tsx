@@ -74,6 +74,7 @@ import {
 } from '@agentos/ui/components/table';
 
 import type { AccountOrgMembership } from '../lib/account-types';
+import { formatAccountLabel } from '../lib/format-account-label';
 import { Separator } from '@agentos/ui/components/separator';
 
 const orgNameSchema = z.object({
@@ -249,7 +250,7 @@ export function AccountOrganizationSection({
         <div className="flex flex-col gap-1">
           <FieldLegend>Organizations</FieldLegend>
           <FieldDescription>
-            Organizations you belong to and your active tenant workspace.
+            Organizations you belong to and your active tenant workspace
           </FieldDescription>
         </div>
         {allowCreate ? (
@@ -292,7 +293,7 @@ export function AccountOrganizationSection({
             {pendingJoinRequest ? (
               <p className="text-sm text-muted-foreground">
                 Request pending for {pendingJoinRequest.orgName}. An admin will
-                see it under Approvals.
+                see it under Approvals
               </p>
             ) : onRequestJoin ? (
               <Button
@@ -326,7 +327,7 @@ export function AccountOrganizationSection({
       <FieldGroup>
         {orgs.length === 0 ? (
           <FieldDescription>
-            You are not a member of any organization yet.
+            You are not a member of any organization yet
           </FieldDescription>
         ) : (
           <div className="flex flex-col gap-3">
@@ -376,7 +377,7 @@ export function AccountOrganizationSection({
                         </DropdownMenuRadioItem>
                         {orgRoles.map((role) => (
                           <DropdownMenuRadioItem key={role} value={role}>
-                            {role}
+                            {formatAccountLabel(role)}
                           </DropdownMenuRadioItem>
                         ))}
                       </DropdownMenuRadioGroup>
@@ -483,7 +484,9 @@ export function AccountOrganizationSection({
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{org.role}</Badge>
+                            <Badge variant="outline">
+                              {formatAccountLabel(org.role)}
+                            </Badge>
                           </TableCell>
                           {showActionsColumn ? (
                             <TableCell className="text-right">
@@ -589,7 +592,7 @@ export function AccountOrganizationSection({
             <DialogHeader>
               <DialogTitle>Create organization</DialogTitle>
               <DialogDescription>
-                Enter a name for the new workspace tenant.
+                Enter a name for the new workspace tenant
               </DialogDescription>
             </DialogHeader>
             <createForm.Subscribe selector={(state) => state.isSubmitting}>
@@ -745,7 +748,7 @@ export function AccountOrganizationSection({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deletingOrg?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the organization and its memberships.
+              This permanently removes the organization and its memberships
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
