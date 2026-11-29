@@ -26,7 +26,7 @@ Update the **Secrets** extension page so its content sits in a **centered, max-w
 
 - [x] Secrets page content is centered with `max-w-screen-md` like Approvals
 - [x] Unit test covers the max-width container
-- [ ] `bun run ci` green
+- [x] `bun run ci` green
 
 ## Verify
 
