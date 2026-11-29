@@ -45,6 +45,10 @@ function parseSession(body: string): AccountSessionView {
     roles: data.roles ?? [],
     orgId: data.orgId ?? null,
     orgs: data.orgs ?? [],
+    isOperator: data.isOperator === true,
+    tenancy: data.tenancy,
+    joinCandidate: data.joinCandidate ?? null,
+    pendingJoinRequest: data.pendingJoinRequest ?? null,
   };
 }
 
@@ -376,7 +380,32 @@ export default function AuthSettings() {
       }
     };
 
-  const isAdmin = session ? isAdminSessionRoles(session.roles) : false;
+  const isAdmin = session
+    ? isAdminSessionRoles(session.roles) || session.isOperator === true
+    : false;
+  const tenancyOrgs = session?.tenancy?.orgs ?? 'multi';
+  const canSwitchOrg =
+    session?.tenancy?.orgSwitching ?? tenancyOrgs === 'multi';
+  const canCreateOrg = isAdmin && tenancyOrgs === 'multi';
+
+  async function onRequestJoin(orgId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.fetch('/orgs/join-requests', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ orgId }),
+      });
+      if (!res.ok) {
+        throw new Error(parseErrorBody(res.body, 'Failed to request join'));
+      }
+      setSession(parseSession(res.body));
+      await notifications.show('Join request sent', 'info');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <SettingsPage data-slot="auth-settings" data-account-section={section}>
@@ -419,11 +448,16 @@ export default function AuthSettings() {
                 orgId={session.orgId}
                 orgs={session.orgs}
                 isAdmin={isAdmin}
+                canCreateOrg={canCreateOrg}
+                canSwitchOrg={canSwitchOrg}
+                joinCandidate={session.joinCandidate}
+                pendingJoinRequest={session.pendingJoinRequest}
                 busy={busy}
                 onCreateOrg={toastFailures(onCreateOrg)}
                 onSwitchOrg={toastFailures(onSwitchOrg)}
                 onUpdateOrg={toastFailures(onUpdateOrg)}
                 onDeleteOrg={toastFailures(onDeleteOrg)}
+                onRequestJoin={toastFailures(onRequestJoin)}
               />
               <FieldSeparator />
               <AccountRolesSection

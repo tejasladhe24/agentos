@@ -9,6 +9,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from agentos.auth import (
+    require_operator,
     AuthSession,
     require_org,
     require_permissions,
@@ -176,3 +177,40 @@ async def test_require_org_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     res = client.get("/tenant", headers={"cookie": "sid=1"})
     assert res.status_code == 400
     assert res.json()["detail"]["error"] == "organization required"
+
+
+def _app_with_operator() -> FastAPI:
+    app = FastAPI()
+
+    @app.get("/ops")
+    async def ops(session: AuthSession = Depends(require_operator())) -> dict:
+        return {"ok": True, "id": session.user.id}
+
+    return app
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_require_operator_ok(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_OS_AUTH_API_BASE", "http://auth.test")
+    session = {**SESSION, "roles": ["operator"], "isOperator": True}
+    respx.get("http://auth.test/session").mock(
+        return_value=httpx.Response(200, json=session),
+    )
+    client = TestClient(_app_with_operator())
+    res = client.get("/ops", headers={"cookie": "sid=1"})
+    assert res.status_code == 200
+    assert res.json() == {"ok": True, "id": "u1"}
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_require_operator_forbidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGENT_OS_AUTH_API_BASE", "http://auth.test")
+    session = {**SESSION, "roles": ["viewer"], "isOperator": False}
+    respx.get("http://auth.test/session").mock(
+        return_value=httpx.Response(200, json=session),
+    )
+    client = TestClient(_app_with_operator())
+    res = client.get("/ops", headers={"cookie": "sid=1"})
+    assert res.status_code == 403

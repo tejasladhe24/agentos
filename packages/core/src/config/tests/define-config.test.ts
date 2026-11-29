@@ -37,6 +37,18 @@ describe('agentos config', () => {
     expect(resolved.auth.afterSignInPath).toBe('/');
     expect(resolved.branding.appName).toBe('AgentOS');
     expect(resolved.branding.logoUrl).toBeUndefined();
+    expect(resolved.tenancy.orgs).toBe('multi');
+    expect(resolved.tenancy.orgSwitching).toBe(true);
+    expect(resolved.tenancy.orgAdminCan).toContain('integrations');
+  });
+
+  test('resolveAgentosConfig tenancy single forces orgSwitching off', () => {
+    const resolved = resolveAgentosConfig({
+      tenancy: { orgs: 'single', orgSwitching: true, orgAdminCan: ['members'] },
+    });
+    expect(resolved.tenancy.orgs).toBe('single');
+    expect(resolved.tenancy.orgSwitching).toBe(false);
+    expect(resolved.tenancy.orgAdminCan).toEqual(['members']);
   });
 
   test('resolveAgentosConfig merges branding overrides', () => {
@@ -73,6 +85,7 @@ describe('agentos config', () => {
     expect(source).toContain('"appName": "Acme"');
     expect(source).toContain('"/_public/logo.svg"');
     expect(source).toContain('"note": "x"');
+    expect(source).toContain('"orgs": "multi"');
     expect(source).not.toContain('extensionsDir');
     expect(source).not.toContain('publicDir');
   });

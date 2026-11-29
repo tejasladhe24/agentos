@@ -41,6 +41,8 @@ class AuthSession(BaseModel):
     # Active organization id, or null when the user has no memberships.
     orgId: str | None = None
     orgs: list[AuthOrgMembership] = Field(default_factory=list)
+    # Deployment-wide operator (ticket 121).
+    isOperator: bool = False
 
 
 def resolve_auth_api_base(env: EnvMap | None = None) -> str:
@@ -186,6 +188,20 @@ def require_org() -> Callable[..., Any]:
                 status_code=400,
                 detail={"error": "organization required"},
             )
+        return session
+
+    return _dep
+
+
+def require_operator() -> Callable[..., Any]:
+    """FastAPI Depends: require deployment-wide operator (ticket 121)."""
+
+    async def _dep(request: Request) -> AuthSession:
+        base = resolve_auth_api_base()
+        session = await _ensure_session(request, base)
+        is_op = session.isOperator or "operator" in session.roles
+        if not is_op:
+            raise HTTPException(status_code=403, detail={"error": "forbidden"})
         return session
 
     return _dep

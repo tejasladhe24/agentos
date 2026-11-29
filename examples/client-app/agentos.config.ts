@@ -16,4 +16,8 @@ export default defineConfig({
     logoUrl: '/_public/logo.svg',
     faviconUrl: '/_public/favicon.svg',
   },
+  // Multi-tenant saas (default). For a single-company app: { orgs: 'single' }.
+  tenancy: {
+    orgs: 'multi',
+  },
 });

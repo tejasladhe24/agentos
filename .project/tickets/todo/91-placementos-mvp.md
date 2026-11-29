@@ -16,7 +16,7 @@ Source: [`.project/portfolio/portfolio-briefs.md`](../../portfolio/portfolio-bri
 
 ## Delivery type
 
-Your own vertical product: demo as `tenancy.preset: 'saas'` (each staffing agency is an org; candidates use links). Delivered to one agency, use `internal`, or `customer-facing` if its hiring companies get their own portal orgs. Depends on ticket **121** (tenancy presets) — preferred.
+Your own vertical product: demo with multi-org tenancy (each staffing agency is an org; candidates use links). Delivered to one agency with `tenancy.orgs: 'single'`, or multi-org if hiring companies get their own portal orgs. Depends on ticket **121** — preferred.
 
 ## Done when
 

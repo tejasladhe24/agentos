@@ -74,10 +74,9 @@ import { Textarea } from '@agentos/ui/components/textarea';
 
 import type { AccountRoleEntry } from '../lib/account-types';
 
-const PROTECTED_ROLES = new Set(['admin', 'owner']);
+const PROTECTED_ROLES = new Set(['admin', 'org_admin', 'operator']);
 const BUILTIN_ROLES = new Set([
   'admin',
-  'owner',
   'reviewer',
   'sales',
   'viewer',

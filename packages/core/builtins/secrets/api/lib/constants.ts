@@ -16,10 +16,10 @@ export const USER_OWNED_KEY_PREFIX = '~u/';
 /** Event topic published after a removed member's user-owned secrets are purged. */
 export const SECRETS_USER_PURGED_TOPIC = 'secrets.user_purged';
 
-/** Permission to read vault secrets (admin/owner covered by `*`). */
+/** Permission to read vault secrets (admin covered by `*`). */
 export const PERMISSION_SECRETS_READ = 'secrets.read';
 
-/** Permission to put/delete vault secrets (admin/owner covered by `*`). */
+/** Permission to put/delete vault secrets (admin covered by `*`). */
 export const PERMISSION_SECRETS_WRITE = 'secrets.write';
 
 /** AES-GCM algorithm label stored with ciphertext. */

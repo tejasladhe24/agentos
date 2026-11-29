@@ -24,7 +24,7 @@ export const MAX_ATTACHMENTS = 8;
 
 export const ORG_ID_HEADER = 'x-agentos-org-id';
 
-/** List inbox messages (builtin inbound-email). Admin/owner covered by `*`. */
+/** List inbox messages (builtin inbound-email). Admin covered by `*`. */
 export const PERMISSION_EMAIL_READ = 'email.read';
 
 /** Compose / send via notifications + provision addresses. */

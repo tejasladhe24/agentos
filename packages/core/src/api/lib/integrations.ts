@@ -21,7 +21,7 @@ export const INTEGRATION_SECRET_PREFIX = 'integrations/';
 /** Event topic published after put/delete so other replicas drop cached providers. */
 export const INTEGRATION_CHANGED_TOPIC = 'integration.changed';
 
-/** RBAC permission to configure tenant integrations (admin/owner). */
+/** RBAC permission to configure tenant integrations (admin/org_admin). */
 export const PERMISSION_INTEGRATIONS_MANAGE = 'integrations.manage';
 
 export const DEFAULT_INTEGRATION_INSTANCE = 'default';

@@ -1,3 +1,4 @@
+import { ORG_ROLE_ORG_ADMIN } from './org-roles';
 import type { AuthDb } from './rbac-store';
 
 export type OrgMembership = {
@@ -12,8 +13,8 @@ export type Organization = {
   createdAt: string;
 };
 
-/** Default membership role assigned to the creator of a new org. */
-export const ORG_ROLE_OWNER = 'owner';
+/** Invite lifetime (ticket 121). */
+export const ORG_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Demo org shared by seeded local users. */
 export const DEMO_ORG_NAME = 'Demo Organization';
@@ -49,7 +50,18 @@ export async function ensureOrgSchema(db: AuthDb): Promise<void> {
       role TEXT NOT NULL,
       invited_by TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL,
+      expires_at TIMESTAMPTZ,
       UNIQUE (org_id, email)
+    );
+  `);
+  await db.client.query(`
+    ALTER TABLE org_invites ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+  `);
+  await db.client.query(`
+    CREATE TABLE IF NOT EXISTS org_domains (
+      domain TEXT NOT NULL PRIMARY KEY,
+      org_id TEXT NOT NULL,
+      claimed_at TIMESTAMPTZ NOT NULL
     );
   `);
 }
@@ -69,7 +81,7 @@ export async function createOrganization(
   const id = newOrgId();
   const name = input.name.trim();
   const createdAt = nowIso();
-  const role = input.role ?? ORG_ROLE_OWNER;
+  const role = input.role ?? ORG_ROLE_ORG_ADMIN;
 
   if (!name) {
     throw new Error('organization name required');
@@ -120,6 +132,7 @@ export async function deleteOrganization(
     orgId,
   ]);
   await db.client.query(`DELETE FROM org_invites WHERE org_id = $1`, [orgId]);
+  await db.client.query(`DELETE FROM org_domains WHERE org_id = $1`, [orgId]);
   return true;
 }
 
@@ -171,13 +184,19 @@ export async function createOrgInvite(
   if (!role) throw new Error('role required');
   const id = crypto.randomUUID();
   const createdAt = nowIso();
+  const expiresAt = new Date(Date.now() + ORG_INVITE_TTL_MS).toISOString();
 
   const result = await db.client.query<OrgInvite>(
-    `INSERT INTO org_invites (id, org_id, email, role, invited_by, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (org_id, email) DO UPDATE SET role = EXCLUDED.role, invited_by = EXCLUDED.invited_by, created_at = EXCLUDED.created_at
-     RETURNING id, org_id AS "orgId", email, role, invited_by AS "invitedBy", created_at::text AS "createdAt"`,
-    [id, input.orgId, email, role, input.invitedBy, createdAt],
+    `INSERT INTO org_invites (id, org_id, email, role, invited_by, created_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (org_id, email) DO UPDATE SET
+       role = EXCLUDED.role,
+       invited_by = EXCLUDED.invited_by,
+       created_at = EXCLUDED.created_at,
+       expires_at = EXCLUDED.expires_at
+     RETURNING id, org_id AS "orgId", email, role, invited_by AS "invitedBy",
+       created_at::text AS "createdAt", expires_at::text AS "expiresAt"`,
+    [id, input.orgId, email, role, input.invitedBy, createdAt, expiresAt],
   );
   return result.rows[0]!;
 }
@@ -219,7 +238,8 @@ export async function listOrgInvites(
   orgId: string,
 ): Promise<OrgInvite[]> {
   const result = await db.client.query<OrgInvite>(
-    `SELECT id, org_id AS "orgId", email, role, invited_by AS "invitedBy", created_at::text AS "createdAt"
+    `SELECT id, org_id AS "orgId", email, role, invited_by AS "invitedBy",
+       created_at::text AS "createdAt", expires_at::text AS "expiresAt"
      FROM org_invites WHERE org_id = $1 ORDER BY LOWER(email) ASC`,
     [orgId],
   );
@@ -251,17 +271,25 @@ export async function acceptPendingInvitesForUser(
     id: string;
     orgId: string;
     role: string;
+    expiresAt: string | null;
   }>(
-    `SELECT id, org_id AS "orgId", role FROM org_invites WHERE LOWER(email) = $1`,
+    `SELECT id, org_id AS "orgId", role, expires_at::text AS "expiresAt"
+     FROM org_invites WHERE LOWER(email) = $1`,
     [normalized],
   );
-  const pending = result.rows;
+  const now = Date.now();
+  let accepted = 0;
 
-  for (const invite of pending) {
+  for (const invite of result.rows) {
+    if (invite.expiresAt && Date.parse(invite.expiresAt) < now) {
+      await deleteOrgInvite(db, invite.orgId, invite.id);
+      continue;
+    }
     await addOrgMember(db, invite.orgId, userId, invite.role);
     await deleteOrgInvite(db, invite.orgId, invite.id);
+    accepted += 1;
   }
-  return pending.length;
+  return accepted;
 }
 
 export async function listOrgsForUser(
@@ -297,6 +325,13 @@ export type OrgInvite = {
   role: string;
   invitedBy: string;
   createdAt: string;
+  expiresAt: string | null;
+};
+
+export type OrgDomainClaim = {
+  domain: string;
+  orgId: string;
+  claimedAt: string;
 };
 
 /** List members of an org (joined to Better Auth `user` for email/name). */
@@ -414,14 +449,14 @@ export async function resolveActiveOrgId(
 
 /**
  * Ensure a named demo org exists and the user is a member.
- * `memberRole` defaults to owner when creating the org; when joining an
+ * `memberRole` defaults to org_admin when creating the org; when joining an
  * existing org, pass an explicit role (e.g. `viewer`) so demos stay accurate.
  */
 export async function ensureDemoOrgMembership(
   db: AuthDb,
   userId: string,
   orgName = DEMO_ORG_NAME,
-  memberRole: string = ORG_ROLE_OWNER,
+  memberRole: string = ORG_ROLE_ORG_ADMIN,
 ): Promise<string> {
   const result = await db.client.query<{ id: string }>(
     `SELECT id FROM organizations WHERE name = $1 LIMIT 1`,
@@ -451,4 +486,71 @@ export async function ensureDemoOrgMembership(
     await setActiveOrg(db, userId, orgId);
   }
   return orgId;
+}
+
+export async function countOrganizations(db: AuthDb): Promise<number> {
+  const result = await db.client.query<{ n: string }>(
+    `SELECT COUNT(*)::text AS n FROM organizations`,
+  );
+  return Number(result.rows[0]?.n ?? 0);
+}
+
+export async function listAllOrganizations(
+  db: AuthDb,
+): Promise<Organization[]> {
+  const result = await db.client.query<Organization>(
+    `SELECT id, name, created_at::text AS "createdAt"
+     FROM organizations ORDER BY LOWER(name) ASC`,
+  );
+  return result.rows;
+}
+
+export async function claimOrgDomain(
+  db: AuthDb,
+  orgId: string,
+  domain: string,
+): Promise<OrgDomainClaim | null> {
+  const normalized = domain.trim().toLowerCase();
+  if (!normalized) return null;
+  const claimedAt = nowIso();
+  const result = await db.client.query<OrgDomainClaim>(
+    `INSERT INTO org_domains (domain, org_id, claimed_at) VALUES ($1, $2, $3)
+     ON CONFLICT (domain) DO NOTHING
+     RETURNING domain, org_id AS "orgId", claimed_at::text AS "claimedAt"`,
+    [normalized, orgId, claimedAt],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function findOrgByDomain(
+  db: AuthDb,
+  domain: string,
+): Promise<Organization | null> {
+  const normalized = domain.trim().toLowerCase();
+  if (!normalized) return null;
+  const result = await db.client.query<Organization>(
+    `SELECT o.id, o.name, o.created_at::text AS "createdAt"
+     FROM org_domains d
+     JOIN organizations o ON o.id = d.org_id
+     WHERE d.domain = $1
+     LIMIT 1`,
+    [normalized],
+  );
+  return result.rows[0] ?? null;
+}
+
+/**
+ * Find an org by exact name (case-insensitive) when there is exactly one match.
+ * Used to soft-claim domains for orgs created before `org_domains` existed.
+ */
+export async function listOrgDomains(
+  db: AuthDb,
+  orgId: string,
+): Promise<OrgDomainClaim[]> {
+  const result = await db.client.query<OrgDomainClaim>(
+    `SELECT domain, org_id AS "orgId", claimed_at::text AS "claimedAt"
+     FROM org_domains WHERE org_id = $1 ORDER BY domain ASC`,
+    [orgId],
+  );
+  return result.rows;
 }

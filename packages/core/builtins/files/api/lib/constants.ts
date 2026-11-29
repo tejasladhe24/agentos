@@ -22,10 +22,10 @@ export const PERMISSION_FILES_MOUNTS_MANAGE = 'files.mounts.manage';
 /** TTL for live-mode (provider is the record) list caching. */
 export const LIVE_LIST_CACHE_MS = 15_000;
 
-/** Permission to list/get blobs (admin/owner covered by `*`). */
+/** Permission to list/get blobs (admin covered by `*`). */
 export const PERMISSION_FILES_READ = 'files.read';
 
-/** Permission to put/delete/move blobs (admin/owner covered by `*`). */
+/** Permission to put/delete/move blobs (admin covered by `*`). */
 export const PERMISSION_FILES_WRITE = 'files.write';
 
 /** Max single object size (aligned with AI attachment limit). */

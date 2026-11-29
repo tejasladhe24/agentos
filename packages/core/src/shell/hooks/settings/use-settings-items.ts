@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { config as agentosConfig } from 'virtual:agentos-config';
 import {
   buildSettingsItems,
   isAdminRoles,
@@ -52,10 +53,18 @@ export function useSettingsItems(
 
   const sessionRoles = useShellStore((s) => s.sessionRoles);
   const isAdmin = isAdminRoles(sessionRoles);
+  const operator = sessionRoles != null && sessionRoles.includes('operator');
 
   const items = useMemo(
-    () => buildSettingsItems({ extensions, contributions, isAdmin }),
-    [extensions, contributions, isAdmin],
+    () =>
+      buildSettingsItems({
+        extensions,
+        contributions,
+        isAdmin,
+        isOperator: operator,
+        orgAdminCan: agentosConfig.tenancy?.orgAdminCan,
+      }),
+    [extensions, contributions, isAdmin, operator],
   );
 
   const activeItem = useMemo(

@@ -17,7 +17,7 @@ Source: [`.project/portfolio/portfolio-briefs.md`](../../portfolio/portfolio-bri
 
 ## Delivery type
 
-Your own vertical product: demo as `tenancy.preset: 'saas'` (each bookkeeping firm is an org; the firm's clients use public answer links, not accounts). Delivered to one large firm instead, use `customer-facing`: the firm's staff are operators and each client business is an org. Depends on ticket **121** (tenancy presets) — preferred.
+Your own vertical product: demo with multi-org tenancy (each bookkeeping firm is an org; the firm's clients use public answer links, not accounts). Delivered to one large firm with operators + many client orgs, or `tenancy.orgs: 'single'` for one firm only. Depends on ticket **121** — preferred.
 
 ## Done when
 

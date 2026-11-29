@@ -13,6 +13,7 @@ import {
   PERMISSION_SECRETS_READ,
   PERMISSION_SECRETS_WRITE,
 } from './constants';
+import { normalizeOrgRole } from './org-roles';
 
 export type AuthDialect = 'postgres';
 
@@ -55,17 +56,6 @@ export async function seedRolePermissions(db: AuthDb): Promise<void> {
     ['admin', PERMISSION_EMAIL_READ],
     ['admin', PERMISSION_EMAIL_SEND],
     ['admin', PERMISSION_INTEGRATIONS_MANAGE],
-    ['owner', PERMISSION_ALL],
-    ['owner', PERMISSION_ADMIN_ONLY],
-    ['owner', PERMISSION_ROLES_MANAGE],
-    ['owner', PERMISSION_SECRETS_READ],
-    ['owner', PERMISSION_SECRETS_WRITE],
-    ['owner', PERMISSION_FILES_READ],
-    ['owner', PERMISSION_FILES_WRITE],
-    ['owner', PERMISSION_AUDIT_READ],
-    ['owner', PERMISSION_EMAIL_READ],
-    ['owner', PERMISSION_EMAIL_SEND],
-    ['owner', PERMISSION_INTEGRATIONS_MANAGE],
     ['viewer', 'auth.session.read'],
     ['viewer', PERMISSION_FILES_READ],
     ['viewer', PERMISSION_AUDIT_READ],
@@ -82,6 +72,33 @@ export async function seedRolePermissions(db: AuthDb): Promise<void> {
     ['sales', PERMISSION_EMAIL_READ],
     ['sales', PERMISSION_EMAIL_SEND],
     ['external_viewer', 'auth.session.read'],
+    ['org_admin', PERMISSION_ALL],
+    ['org_admin', PERMISSION_ADMIN_ONLY],
+    ['org_admin', PERMISSION_ROLES_MANAGE],
+    ['org_admin', PERMISSION_SECRETS_READ],
+    ['org_admin', PERMISSION_SECRETS_WRITE],
+    ['org_admin', PERMISSION_FILES_READ],
+    ['org_admin', PERMISSION_FILES_WRITE],
+    ['org_admin', PERMISSION_AUDIT_READ],
+    ['org_admin', PERMISSION_EMAIL_READ],
+    ['org_admin', PERMISSION_EMAIL_SEND],
+    ['org_admin', PERMISSION_INTEGRATIONS_MANAGE],
+    ['member', 'auth.session.read'],
+    ['member', PERMISSION_FILES_READ],
+    ['member', PERMISSION_AUDIT_READ],
+    ['member', PERMISSION_EMAIL_READ],
+    ['member', PERMISSION_EMAIL_SEND],
+    ['operator', PERMISSION_ALL],
+    ['operator', PERMISSION_ADMIN_ONLY],
+    ['operator', PERMISSION_ROLES_MANAGE],
+    ['operator', PERMISSION_SECRETS_READ],
+    ['operator', PERMISSION_SECRETS_WRITE],
+    ['operator', PERMISSION_FILES_READ],
+    ['operator', PERMISSION_FILES_WRITE],
+    ['operator', PERMISSION_AUDIT_READ],
+    ['operator', PERMISSION_EMAIL_READ],
+    ['operator', PERMISSION_EMAIL_SEND],
+    ['operator', PERMISSION_INTEGRATIONS_MANAGE],
   ];
 
   for (const [role, permission] of rows) {
@@ -135,11 +152,12 @@ export async function listRolesForUser(
     `SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2 LIMIT 1`,
     [orgId, userId],
   );
-  const orgRole = result.rows[0]?.role ?? null;
+  const rawOrgRole = result.rows[0]?.role ?? null;
 
-  if (!orgRole) {
+  if (!rawOrgRole) {
     return global;
   }
+  const orgRole = normalizeOrgRole(rawOrgRole);
   return [...new Set([orgRole, ...global])];
 }
 

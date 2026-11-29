@@ -1,3 +1,8 @@
+import type { AgentosTenancyConfig, ResolvedTenancy } from './tenancy';
+
+export type { AgentosTenancyConfig, ResolvedTenancy } from './tenancy';
+export type { OrgAdminCapability, TenancyOrgsMode } from './tenancy';
+
 /** Auth surface flags for the Shell gate (ticket 43). */
 export type AgentosAuthConfig = {
   /** When false, `/register` is hidden/blocked. @default true */
@@ -57,6 +62,10 @@ export type AgentosConfig = {
   /** App name, logo, favicon, typography for Shell chrome. */
   branding?: AgentosBrandingConfig;
   /**
+   * Org / operator tenancy (ticket 121). Unset → multi-org saas defaults.
+   */
+  tenancy?: AgentosTenancyConfig;
+  /**
    * Reserved for FDE knobs per builtin id.
    * Auth UI flags live under {@link AgentosConfig.auth}.
    */
@@ -83,5 +92,6 @@ export type ResolvedAgentosConfig = {
     afterSignInPath: string;
   };
   branding: ResolvedAgentosBranding;
+  tenancy: ResolvedTenancy;
   builtins: Record<string, Record<string, unknown>>;
 };

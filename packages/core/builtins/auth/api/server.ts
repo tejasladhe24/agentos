@@ -1,3 +1,4 @@
+import { loadAgentosConfig, resolveTenancy } from '@agentos/core/config';
 import { CACHE_STORE_PORT } from '@agentos/core/builtins/cache-store/api/lib/constants';
 import {
   createProviders,
@@ -9,6 +10,7 @@ import { keys } from './env';
 import { AUTH_PORT } from './lib/constants';
 import { createAuth } from './lib/create-auth';
 import { handleAuthRequest } from './lib/handle-request';
+import { watchOrgJoinApprovals } from './lib/org-join-hitl';
 
 const env = keys();
 
@@ -35,7 +37,20 @@ const seedDemoUsers =
       ? false
       : undefined;
 
+const appRoot =
+  Bun.env.AGENT_OS_GLOBAL_APP_ROOT?.trim() ||
+  Bun.env.AGENT_OS_APP_ROOT?.trim() ||
+  process.cwd();
+let tenancy = resolveTenancy(undefined);
+try {
+  const loaded = await loadAgentosConfig(appRoot);
+  tenancy = loaded.tenancy;
+} catch {
+  // Auth may boot outside a consumer root (tests / isolated process).
+}
+
 const ctx = await createAuth({
+  tenancy,
   secret: env.AGENT_OS_EXT_AUTH_SECRET,
   databaseUrl: env.AGENT_OS_EXT_AUTH_DB,
   baseURL: env.AGENT_OS_EXT_AUTH_BASE_URL,
@@ -58,6 +73,8 @@ const ctx = await createAuth({
     baseUrl: `http://127.0.0.1:${cachePort}`,
   },
 });
+
+watchOrgJoinApprovals(ctx);
 
 const server = Bun.serve({
   port,

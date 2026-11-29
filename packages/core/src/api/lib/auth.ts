@@ -28,6 +28,24 @@ export type AuthSession = {
   /** Active organization id, or null when the user has no memberships. */
   orgId: string | null;
   orgs: AuthOrgMembership[];
+  /** Deployment-wide operator (ticket 121). */
+  isOperator?: boolean;
+  tenancy?: {
+    orgs: 'single' | 'multi';
+    orgSwitching: boolean;
+    orgAdminCan: string[];
+  };
+  joinCandidate?: {
+    orgId: string;
+    orgName: string;
+    domain: string;
+  } | null;
+  pendingJoinRequest?: {
+    id: string;
+    orgId: string;
+    orgName: string;
+    status: string;
+  } | null;
 };
 
 const SESSION_KEY = 'auth.session';
@@ -203,3 +221,21 @@ export function requirePermissions(...permissions: string[]): Middleware {
     return next();
   };
 }
+
+/**
+ * Require the deployment-wide `operator` role (ticket 121).
+ * Uses `session.isOperator` when present, else `roles` includes `operator`.
+ */
+export const requireOperator: Middleware = async (c, next) => {
+  const base = resolveAuthApiBase();
+  const sessionOrErr = await ensureSession(c, base);
+  if (sessionOrErr instanceof Response) {
+    return sessionOrErr;
+  }
+  const isOp =
+    sessionOrErr.isOperator === true || sessionOrErr.roles.includes('operator');
+  if (!isOp) {
+    return forbidden(c);
+  }
+  return next();
+};

@@ -1,8 +1,10 @@
+import { ORG_ROLE_ORG_ADMIN } from './org-roles';
 import {
   acceptPendingInvitesForUser,
+  claimOrgDomain,
   createOrganization,
+  findOrgByDomain,
   listOrgsForUser,
-  ORG_ROLE_OWNER,
   type Organization,
 } from './org-store';
 import type { AuthDb } from './rbac-store';
@@ -65,7 +67,7 @@ export function isGenericEmailDomain(domain: string): boolean {
   return GENERIC_EMAIL_DOMAINS.has(d) || REGIONAL_PROVIDER.test(d);
 }
 
-function emailParts(email: string): { local: string; domain: string } {
+export function emailParts(email: string): { local: string; domain: string } {
   const trimmed = email.trim().toLowerCase();
   const at = trimmed.lastIndexOf('@');
   if (at < 0) return { local: trimmed, domain: '' };
@@ -128,14 +130,40 @@ export function defaultOrgNameFor(user: {
   return first ? `${first}'s Org` : FALLBACK_ORG_NAME;
 }
 
+export type JoinCandidate = {
+  orgId: string;
+  orgName: string;
+  domain: string;
+};
+
 export type ProvisionedOrg = {
   /** Pending invites for the user's email that were accepted. */
   acceptedInvites: number;
   /** The org created for the user, or null when they already belonged to one. */
   defaultOrg: Organization | null;
+  /**
+   * When a company-domain org already exists and the user has no membership,
+   * they should request to join instead of creating a new org.
+   */
+  joinCandidate: JoinCandidate | null;
 };
 
 const inflight = new Map<string, Promise<ProvisionedOrg>>();
+
+/**
+ * Resolve a company-domain join target from explicit domain claims only.
+ */
+export async function resolveDomainJoinCandidate(
+  db: AuthDb,
+  user: { name: string; email: string },
+): Promise<JoinCandidate | null> {
+  const { domain } = emailParts(user.email);
+  if (!domain || isGenericEmailDomain(domain)) return null;
+
+  const existing = await findOrgByDomain(db, domain);
+  if (!existing) return null;
+  return { orgId: existing.id, orgName: existing.name, domain };
+}
 
 async function provision(
   db: AuthDb,
@@ -147,21 +175,35 @@ async function provision(
     user.email,
   );
   const orgs = await listOrgsForUser(db, user.id);
-  if (orgs.length > 0) return { acceptedInvites, defaultOrg: null };
+  if (orgs.length > 0) {
+    return { acceptedInvites, defaultOrg: null, joinCandidate: null };
+  }
 
+  const joinCandidate = await resolveDomainJoinCandidate(db, user);
+  if (joinCandidate) {
+    return { acceptedInvites, defaultOrg: null, joinCandidate };
+  }
+
+  const { domain } = emailParts(user.email);
   const defaultOrg = await createOrganization(db, {
     name: defaultOrgNameFor(user),
     creatorUserId: user.id,
-    role: ORG_ROLE_OWNER,
+    role: ORG_ROLE_ORG_ADMIN,
   });
-  return { acceptedInvites, defaultOrg };
+
+  if (domain && !isGenericEmailDomain(domain)) {
+    await claimOrgDomain(db, defaultOrg.id, domain);
+  }
+
+  return { acceptedInvites, defaultOrg, joinCandidate: null };
 }
 
 /**
- * Make sure a verified user belongs to an organization.
+ * Make sure a verified user belongs to an organization — or has a join path.
  *
  * 1. Accept any pending invite for their email (the invited org becomes active).
- * 2. If they still have no org, create their default org as `owner`.
+ * 2. If they still have no org and a company-domain org exists → join candidate.
+ * 3. Otherwise create their default org as `org_admin` (and claim the domain).
  *
  * Safe to call repeatedly: a user who already has an org is left alone.
  * Concurrent calls for one user share a single run, so a double click or two

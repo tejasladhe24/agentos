@@ -1,4 +1,5 @@
 import { sso, type SSOOptions } from '@better-auth/sso';
+import { resolveTenancy, type ResolvedTenancy } from '@agentos/core/config';
 import { betterAuth, type Auth, type BetterAuthOptions } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
 import { Pool } from 'pg';
@@ -9,6 +10,8 @@ import {
   DEMO_ADMIN,
   DEMO_VIEWER,
 } from './constants';
+import { ORG_ROLE_MEMBER, ORG_ROLE_ORG_ADMIN } from './org-roles';
+import { assignOperator, bootstrapOperators } from './operator-store';
 import type { PermissionCacheConfig } from './permission-cache';
 import {
   assertProductionAuthSecret,
@@ -17,7 +20,6 @@ import {
   usesHttpsOrigin,
 } from './production';
 import {
-  backfillEmailVerification,
   buildPasswordResetUrl,
   buildVerificationUrl,
   markEmailVerified,
@@ -39,6 +41,7 @@ import {
   ssoTrustedOrigins,
   type AuthSsoEnv,
 } from './sso-config';
+import type { OrgJoinHitlClient } from './org-join-hitl';
 
 type BetterAuthSendResetPassword = NonNullable<
   NonNullable<BetterAuthOptions['emailAndPassword']>['sendResetPassword']
@@ -87,6 +90,12 @@ export type CreateAuthOptions = {
   ssoEnv?: AuthSsoEnv;
   /** Extra Better Auth SSO plugin options (tests / advanced). */
   ssoOptions?: Partial<SSOOptions>;
+  /** Resolved tenancy (tests / server). Defaults to multi saas. */
+  tenancy?: ResolvedTenancy;
+  /** Prefer this email when bootstrapping the first operator. */
+  bootstrapOperatorEmail?: string;
+  /** Override HITL client for org-join approvals (tests). */
+  orgJoinHitl?: OrgJoinHitlClient;
 };
 
 export type AuthContext = {
@@ -108,6 +117,10 @@ export type AuthContext = {
    * Default purges the user's user-owned secrets in that org (ticket 104).
    */
   onMemberRemoved?: (input: { orgId: string; userId: string }) => Promise<void>;
+  /** Resolved tenancy for this deployment. */
+  tenancy: ResolvedTenancy;
+  /** Override HITL client for org-join approvals (tests). */
+  orgJoinHitl?: OrgJoinHitlClient;
 };
 
 /** True when the value is a Postgres connection URL. */
@@ -150,8 +163,12 @@ async function seedDemoUser(
     // Seed accounts are created through sign-up, so verify them up front.
     await markEmailVerified(db, userId);
     await assignUserRole(db, userId, demo.role);
-    // Admin seeds as org owner; viewer joins as viewer (not owner).
-    const orgRole = demo.role === 'admin' ? 'owner' : demo.role;
+    // Admin = operator + org_admin; viewer joins as member.
+    if (demo.role === 'admin') {
+      await assignOperator(db, userId);
+    }
+    const orgRole =
+      demo.role === 'admin' ? ORG_ROLE_ORG_ADMIN : ORG_ROLE_MEMBER;
     await ensureDemoOrgMembership(db, userId, undefined, orgRole);
   }
 }
@@ -286,8 +303,11 @@ export async function createAuth(
   await ensureRbacSchema(db);
   await seedRolePermissions(db);
   await ensureOrgSchema(db);
-  // Before any sign-in: pre-existing accounts must not be locked out.
-  await backfillEmailVerification(db);
+
+  const tenancy = options.tenancy ?? resolveTenancy(undefined);
+  const bootstrapEmail =
+    options.bootstrapOperatorEmail ??
+    env.AGENT_OS_EXT_AUTH_BOOTSTRAP_OPERATOR_EMAIL;
 
   const auth = betterAuth(betterAuthOptions) as Auth;
 
@@ -301,6 +321,10 @@ export async function createAuth(
     }
   }
 
+  await bootstrapOperators(db, {
+    bootstrapEmail: bootstrapEmail?.trim() || undefined,
+  });
+
   return {
     auth,
     dialect,
@@ -311,5 +335,7 @@ export async function createAuth(
     emailConfigured: options.emailConfigured ?? true,
     sendEmail,
     appOrigin,
+    tenancy,
+    ...(options.orgJoinHitl ? { orgJoinHitl: options.orgJoinHitl } : {}),
   };
 }

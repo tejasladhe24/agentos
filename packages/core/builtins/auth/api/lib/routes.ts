@@ -1,8 +1,16 @@
+import { appendEntry } from '@agentos/core/api/audit';
 import { purgeUserSecrets } from '@agentos/core/api/secrets';
+import type { OrgAdminCapability } from '@agentos/core/config';
 
-import { DEMO_VIEWER, PERMISSION_ROLES_MANAGE } from './constants';
+import { DEMO_VIEWER, ORG_ROLE_MEMBER } from './constants';
 import type { AuthContext } from './create-auth';
-import { provisionUserOrg } from './default-org';
+import {
+  emailParts,
+  isGenericEmailDomain,
+  provisionUserOrg,
+  resolveDomainJoinCandidate,
+  type JoinCandidate,
+} from './default-org';
 import { buildInviteUrl, renderOrgInviteEmail } from './email-verification';
 import {
   apiErrorResponse,
@@ -12,20 +20,30 @@ import {
   mergeSetCookie,
   readJsonBody,
 } from './http';
+import { isOperator } from './operator-store';
+import { isOrgAdminRole, ORG_ROLE_ORG_ADMIN } from './org-roles';
+import {
+  createOrgJoinApproval,
+  findPendingOrgJoinForUser,
+} from './org-join-hitl';
 import {
   addOrgMember,
+  claimOrgDomain,
+  countOrganizations,
   createOrgInvite,
   createOrganization,
   deleteOrgInvite,
   deleteOrganization,
+  findOrgByDomain,
   findUserByEmail,
   getOrganization,
   getOrgInvitePreview,
   isOrgMember,
+  listAllOrganizations,
+  listOrgDomains,
   listOrgInvites,
   listOrgMembers,
   listOrgsForUser,
-  ORG_ROLE_OWNER,
   removeOrgMember,
   resolveActiveOrgId,
   setActiveOrg,
@@ -42,6 +60,7 @@ import {
   setRolePermissions,
   userHasPermission,
 } from './rbac-store';
+import { canOrgAdmin } from './tenancy-policy';
 
 type AuthSession = NonNullable<
   Awaited<ReturnType<AuthContext['auth']['api']['getSession']>>
@@ -58,9 +77,30 @@ async function requireSession(ctx: AuthContext, request: Request) {
 }
 
 async function sessionPayload(ctx: AuthContext, session: AuthSession) {
-  const orgs = await listOrgsForUser(ctx.db, session.user.id);
+  const operator = await isOperator(ctx.db, session.user.id);
+  const orgs = operator
+    ? (await listAllOrganizations(ctx.db)).map((o) => ({
+        id: o.id,
+        name: o.name,
+        role: ORG_ROLE_ORG_ADMIN,
+      }))
+    : await listOrgsForUser(ctx.db, session.user.id);
   const orgId = await resolveActiveOrgId(ctx.db, session.user.id);
   const roles = await listRolesForUser(ctx.db, session.user.id, orgId);
+  if (operator && !roles.includes('operator')) {
+    roles.push('operator');
+  }
+
+  let joinCandidate: JoinCandidate | null = null;
+  // Membership list (not operator's all-orgs view) — join only when the user
+  // belongs to no org yet.
+  const memberships = await listOrgsForUser(ctx.db, session.user.id);
+  if (memberships.length === 0) {
+    joinCandidate = await resolveDomainJoinCandidate(ctx.db, session.user);
+  }
+
+  const pendingJoin = await findPendingOrgJoinForUser(ctx, session.user.id);
+
   return {
     user: {
       id: session.user.id,
@@ -74,14 +114,20 @@ async function sessionPayload(ctx: AuthContext, session: AuthSession) {
     roles,
     orgId,
     orgs,
+    isOperator: operator,
+    tenancy: ctx.tenancy,
+    joinCandidate,
+    pendingJoinRequest: pendingJoin,
   };
 }
 
-async function requireManageRoles(
+async function requireOrgCapability(
   ctx: AuthContext,
   request: Request,
+  capability: OrgAdminCapability,
+  orgIdOverride?: string,
 ): Promise<
-  | { ok: true; session: AuthSession; orgId: string }
+  | { ok: true; session: AuthSession; orgId: string; isOperator: boolean }
   | { ok: false; response: Response }
 > {
   const session = await requireSession(ctx, request);
@@ -91,26 +137,31 @@ async function requireManageRoles(
       response: json({ error: 'unauthenticated' }, { status: 401 }),
     };
   }
-  const orgId = await resolveActiveOrgId(ctx.db, session.user.id);
+  const orgId =
+    orgIdOverride?.trim() ||
+    (await resolveActiveOrgId(ctx.db, session.user.id));
   if (!orgId) {
     return {
       ok: false,
       response: json({ error: 'forbidden' }, { status: 403 }),
     };
   }
-  const allowed = await userHasPermission(
-    ctx.db,
-    session.user.id,
-    PERMISSION_ROLES_MANAGE,
+  const operator = await isOperator(ctx.db, session.user.id);
+  const allowed = await canOrgAdmin({
+    db: ctx.db,
+    userId: session.user.id,
     orgId,
-  );
+    capability,
+    tenancy: ctx.tenancy,
+    isOperator: operator,
+  });
   if (!allowed) {
     return {
       ok: false,
       response: json({ error: 'forbidden' }, { status: 403 }),
     };
   }
-  return { ok: true, session, orgId };
+  return { ok: true, session, orgId, isOperator: operator };
 }
 
 /** Merge Set-Cookie from an auth response into request headers for getSession. */
@@ -198,7 +249,17 @@ export async function handleSession(
   const session = await requireSession(ctx, request);
   if (!session) {
     return json(
-      { user: null, session: null, roles: [], orgId: null, orgs: [] },
+      {
+        user: null,
+        session: null,
+        roles: [],
+        orgId: null,
+        orgs: [],
+        isOperator: false,
+        tenancy: ctx.tenancy,
+        joinCandidate: null,
+        pendingJoinRequest: null,
+      },
       { status: 401 },
     );
   }
@@ -213,12 +274,19 @@ export async function handleListOrgs(
   if (!session) {
     return json({ error: 'unauthenticated' }, { status: 401 });
   }
-  const orgs = await listOrgsForUser(ctx.db, session.user.id);
+  const operator = await isOperator(ctx.db, session.user.id);
+  const orgs = operator
+    ? (await listAllOrganizations(ctx.db)).map((o) => ({
+        id: o.id,
+        name: o.name,
+        role: ORG_ROLE_ORG_ADMIN,
+      }))
+    : await listOrgsForUser(ctx.db, session.user.id);
   const orgId = await resolveActiveOrgId(ctx.db, session.user.id);
-  return json({ orgs, orgId });
+  return json({ orgs, orgId, isOperator: operator });
 }
 
-const PROTECTED_ROLES = new Set(['admin', 'owner']);
+const PROTECTED_ROLES = new Set(['admin', 'org_admin', 'operator']);
 
 async function requireAuthenticatedOrg(
   ctx: AuthContext,
@@ -252,15 +320,37 @@ export async function handleCreateOrg(
   if (!session) {
     return json({ error: 'unauthenticated' }, { status: 401 });
   }
-  const activeOrgId = await resolveActiveOrgId(ctx.db, session.user.id);
-  const allowed = await userHasPermission(
-    ctx.db,
-    session.user.id,
-    PERMISSION_ROLES_MANAGE,
-    activeOrgId,
-  );
-  if (!allowed) {
-    return json({ error: 'forbidden' }, { status: 403 });
+  const operator = await isOperator(ctx.db, session.user.id);
+  if (ctx.tenancy.orgs === 'single') {
+    const count = await countOrganizations(ctx.db);
+    if (count >= 1) {
+      return json(
+        { error: 'single-org deployment: organization already exists' },
+        { status: 403 },
+      );
+    }
+  }
+  const memberships = await listOrgsForUser(ctx.db, session.user.id);
+  if (!operator && memberships.length > 0) {
+    let allowed = false;
+    for (const m of memberships) {
+      if (
+        await canOrgAdmin({
+          db: ctx.db,
+          userId: session.user.id,
+          orgId: m.id,
+          capability: 'members',
+          tenancy: ctx.tenancy,
+          isOperator: false,
+        })
+      ) {
+        allowed = true;
+        break;
+      }
+    }
+    if (!allowed) {
+      return json({ error: 'forbidden' }, { status: 403 });
+    }
   }
   const body = await readJsonBody(request);
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
@@ -271,7 +361,12 @@ export async function handleCreateOrg(
     const org = await createOrganization(ctx.db, {
       name,
       creatorUserId: session.user.id,
+      role: ORG_ROLE_ORG_ADMIN,
     });
+    const { domain } = emailParts(session.user.email);
+    if (domain && !isGenericEmailDomain(domain)) {
+      await claimOrgDomain(ctx.db, org.id, domain);
+    }
     return json({
       org,
       ...(await sessionPayload(ctx, session)),
@@ -296,12 +391,15 @@ export async function handleUpdateOrg(
   if (!targetOrgId) {
     return json({ error: 'orgId required' }, { status: 400 });
   }
-  const allowed = await userHasPermission(
-    ctx.db,
-    session.user.id,
-    PERMISSION_ROLES_MANAGE,
-    targetOrgId,
-  );
+  const operator = await isOperator(ctx.db, session.user.id);
+  const allowed = await canOrgAdmin({
+    db: ctx.db,
+    userId: session.user.id,
+    orgId: targetOrgId,
+    capability: 'members',
+    tenancy: ctx.tenancy,
+    isOperator: operator,
+  });
   if (!allowed) {
     return json({ error: 'forbidden' }, { status: 403 });
   }
@@ -339,12 +437,15 @@ export async function handleDeleteOrg(
   if (!targetOrgId) {
     return json({ error: 'orgId required' }, { status: 400 });
   }
-  const allowed = await userHasPermission(
-    ctx.db,
-    session.user.id,
-    PERMISSION_ROLES_MANAGE,
-    targetOrgId,
-  );
+  const operator = await isOperator(ctx.db, session.user.id);
+  const allowed = await canOrgAdmin({
+    db: ctx.db,
+    userId: session.user.id,
+    orgId: targetOrgId,
+    capability: 'members',
+    tenancy: ctx.tenancy,
+    isOperator: operator,
+  });
   if (!allowed) {
     return json({ error: 'forbidden' }, { status: 403 });
   }
@@ -373,14 +474,38 @@ export async function handleSwitchOrg(
   if (!session) {
     return json({ error: 'unauthenticated' }, { status: 401 });
   }
+  const operator = await isOperator(ctx.db, session.user.id);
+  if (!ctx.tenancy.orgSwitching && !operator) {
+    return json({ error: 'org switching disabled' }, { status: 403 });
+  }
   const body = await readJsonBody(request);
   const orgId = typeof body?.orgId === 'string' ? body.orgId.trim() : '';
   if (!orgId) {
     return json({ error: 'orgId required' }, { status: 400 });
   }
   const member = await isOrgMember(ctx.db, session.user.id, orgId);
-  if (!member) {
+  if (!member && !operator) {
     return json({ error: 'forbidden' }, { status: 403 });
+  }
+  if (!member && operator) {
+    const org = await getOrganization(ctx.db, orgId);
+    if (!org) {
+      return json({ error: 'organization not found' }, { status: 404 });
+    }
+    try {
+      await appendEntry(
+        {
+          action: 'auth.operator.enter_org',
+          actor: session.user.email,
+          resource: orgId,
+          meta: { orgName: org.name, userId: session.user.id },
+        },
+        Bun.env,
+        { orgId },
+      );
+    } catch {
+      // Audit is best-effort; enter still proceeds.
+    }
   }
   await setActiveOrg(ctx.db, session.user.id, orgId);
   return json(await sessionPayload(ctx, session));
@@ -793,7 +918,7 @@ export async function handleDeleteRole(
   request: Request,
   path: string,
 ): Promise<Response> {
-  const gate = await requireManageRoles(ctx, request);
+  const gate = await requireOrgCapability(ctx, request, 'members');
   if (!gate.ok) return gate.response;
   const role = decodeURIComponent(path.slice('/roles/'.length)).trim();
   if (!role) {
@@ -828,7 +953,7 @@ export async function handleInviteOrgMember(
   ctx: AuthContext,
   request: Request,
 ): Promise<Response> {
-  const gate = await requireManageRoles(ctx, request);
+  const gate = await requireOrgCapability(ctx, request, 'members');
   if (!gate.ok) return gate.response;
   const body = await readJsonBody(request);
   const email =
@@ -836,7 +961,7 @@ export async function handleInviteOrgMember(
   const role =
     typeof body?.role === 'string' && body.role.trim()
       ? body.role.trim()
-      : DEMO_VIEWER.role;
+      : ORG_ROLE_MEMBER;
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json({ error: 'valid email required' }, { status: 400 });
   }
@@ -940,7 +1065,7 @@ export async function handleRevokeOrgInvite(
   request: Request,
   path: string,
 ): Promise<Response> {
-  const gate = await requireManageRoles(ctx, request);
+  const gate = await requireOrgCapability(ctx, request, 'members');
   if (!gate.ok) return gate.response;
   const inviteId = decodeURIComponent(
     path.slice('/orgs/invites/'.length),
@@ -960,7 +1085,7 @@ export async function handleAssignOrgMemberRole(
   ctx: AuthContext,
   request: Request,
 ): Promise<Response> {
-  const gate = await requireManageRoles(ctx, request);
+  const gate = await requireOrgCapability(ctx, request, 'members');
   if (!gate.ok) return gate.response;
   const body = await readJsonBody(request);
   const userId = typeof body?.userId === 'string' ? body.userId.trim() : '';
@@ -994,7 +1119,7 @@ export async function handleRemoveOrgMember(
   ctx: AuthContext,
   request: Request,
 ): Promise<Response> {
-  const gate = await requireManageRoles(ctx, request);
+  const gate = await requireOrgCapability(ctx, request, 'members');
   if (!gate.ok) return gate.response;
   const body = await readJsonBody(request);
   const userId = typeof body?.userId === 'string' ? body.userId.trim() : '';
@@ -1011,10 +1136,10 @@ export async function handleRemoveOrgMember(
     return json({ error: 'member not found' }, { status: 404 });
   }
   if (
-    target.role === ORG_ROLE_OWNER &&
-    before.filter((m) => m.role === ORG_ROLE_OWNER).length <= 1
+    isOrgAdminRole(target.role) &&
+    before.filter((m) => isOrgAdminRole(m.role)).length <= 1
   ) {
-    return json({ error: 'cannot remove the last owner' }, { status: 409 });
+    return json({ error: 'cannot remove the last org admin' }, { status: 409 });
   }
 
   await removeOrgMember(ctx.db, gate.orgId, userId);
@@ -1032,7 +1157,7 @@ export async function handleSetRolePermissions(
   request: Request,
   path: string,
 ): Promise<Response> {
-  const gate = await requireManageRoles(ctx, request);
+  const gate = await requireOrgCapability(ctx, request, 'members');
   if (!gate.ok) return gate.response;
   const role = decodeURIComponent(
     path.slice('/roles/'.length, -'/permissions'.length),
@@ -1147,6 +1272,76 @@ export async function handleSignInSso(
   }
 }
 
+export async function handleRequestJoinOrg(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const session = await requireSession(ctx, request);
+  if (!session) {
+    return json({ error: 'unauthenticated' }, { status: 401 });
+  }
+  const body = await readJsonBody(request);
+  const orgId = typeof body?.orgId === 'string' ? body.orgId.trim() : '';
+  if (!orgId) {
+    return json({ error: 'orgId required' }, { status: 400 });
+  }
+  if (await isOrgMember(ctx.db, session.user.id, orgId)) {
+    return json({ error: 'already a member' }, { status: 409 });
+  }
+  const org = await getOrganization(ctx.db, orgId);
+  if (!org) {
+    return json({ error: 'organization not found' }, { status: 404 });
+  }
+  const { domain } = emailParts(session.user.email);
+  if (!domain || isGenericEmailDomain(domain)) {
+    return json(
+      { error: 'company email required to request join' },
+      { status: 400 },
+    );
+  }
+  const claimed = await findOrgByDomain(ctx.db, domain);
+  if (!claimed || claimed.id !== orgId) {
+    return json(
+      { error: 'email domain does not match organization' },
+      { status: 403 },
+    );
+  }
+  let approval;
+  try {
+    approval = await createOrgJoinApproval(ctx, {
+      orgId,
+      orgName: org.name,
+      userId: session.user.id,
+      email: session.user.email,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return json(
+      { error: 'failed to create join approval', detail: message },
+      { status: 502 },
+    );
+  }
+  return json({
+    request: {
+      id: approval.id,
+      orgId,
+      orgName: org.name,
+      status: approval.status,
+    },
+    ...(await sessionPayload(ctx, session)),
+  });
+}
+
+export async function handleListOrgDomains(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const gate = await requireAuthenticatedOrg(ctx, request);
+  if (!gate.ok) return gate.response;
+  const domains = await listOrgDomains(ctx.db, gate.orgId);
+  return json({ orgId: gate.orgId, domains });
+}
+
 /** Exact method+path routes (path params handled separately). */
 export const AUTH_EXACT_ROUTES: ReadonlyArray<{
   method: string;
@@ -1162,6 +1357,16 @@ export const AUTH_EXACT_ROUTES: ReadonlyArray<{
     method: 'POST',
     path: '/orgs/switch',
     handle: (c, r) => handleSwitchOrg(c, r),
+  },
+  {
+    method: 'POST',
+    path: '/orgs/join-requests',
+    handle: (c, r) => handleRequestJoinOrg(c, r),
+  },
+  {
+    method: 'GET',
+    path: '/orgs/domains',
+    handle: (c, r) => handleListOrgDomains(c, r),
   },
   { method: 'POST', path: '/sign-in', handle: (c, r) => handleSignIn(c, r) },
   { method: 'POST', path: '/sign-out', handle: (c, r) => handleSignOut(c, r) },
@@ -1239,7 +1444,13 @@ export function matchRolePath(path: string): boolean {
   return rest.length > 0 && !rest.includes('/');
 }
 
-const RESERVED_ORG_SEGMENTS = new Set(['switch', 'members', 'invites']);
+const RESERVED_ORG_SEGMENTS = new Set([
+  'switch',
+  'members',
+  'invites',
+  'join-requests',
+  'domains',
+]);
 
 export function matchOrgIdPath(path: string): boolean {
   if (!path.startsWith('/orgs/')) return false;

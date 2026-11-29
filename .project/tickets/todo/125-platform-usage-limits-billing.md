@@ -4,7 +4,7 @@
 
 ## Goal
 
-When an org uses the **platform's** keys (no BYOK), the deployment owner pays — you in `saas`, the client in `customer-facing`. Meter that usage, enforce limits per plan, and expose hooks for billing.
+When an org uses the **platform's** keys (no BYOK), the deployment owner pays (you, or the client operating a `saas` deploy). Meter that usage, enforce limits per plan, and expose hooks for billing.
 
 ## Depends on
 

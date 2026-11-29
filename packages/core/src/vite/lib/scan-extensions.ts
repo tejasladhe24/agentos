@@ -286,6 +286,27 @@ function parseMetaSettings(
     const entries = parseSettingsEntries(obj.entries);
     if (entries) entry.entries = entries;
     if (obj.adminOnly === true) entry.adminOnly = true;
+    if (
+      obj.scope === 'personal' ||
+      obj.scope === 'org' ||
+      obj.scope === 'deployment'
+    ) {
+      entry.scope = obj.scope;
+    }
+    if (
+      typeof obj.capability === 'string' &&
+      [
+        'members',
+        'integrations',
+        'storage',
+        'retention',
+        'sso',
+        'roles',
+      ].includes(obj.capability)
+    ) {
+      entry.capability =
+        obj.capability as ExtensionSettingsSectionMeta['capability'];
+    }
     sections.push(entry);
   }
   return sections.length > 0 ? sections : undefined;

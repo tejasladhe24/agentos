@@ -1,8 +1,5 @@
 import type { AuthDb } from './rbac-store';
 
-/** Marker row: the one-time backfill that grandfathers pre-existing accounts. */
-const BACKFILL_KEY = 'email_verification_backfill_v1';
-
 /** Plain-text auth email handed to the injected sender. */
 export type AuthEmailMessage = {
   to: string;
@@ -104,7 +101,7 @@ export function renderOrgInviteEmail(input: {
   };
 }
 
-/** Mark one user verified (demo seed users, backfill). */
+/** Mark one user verified (demo seed users). */
 export async function markEmailVerified(
   db: AuthDb,
   userId: string,
@@ -113,29 +110,4 @@ export async function markEmailVerified(
     `UPDATE "user" SET "emailVerified" = true WHERE id = $1`,
     [userId],
   );
-}
-
-/**
- * Accounts created before verification existed have `emailVerified = false`.
- * Without this they could never sign in once the check is on, so mark them
- * verified exactly once. The marker row makes restarts a no-op.
- */
-export async function backfillEmailVerification(db: AuthDb): Promise<boolean> {
-  const now = new Date().toISOString();
-
-  await db.client.query(`
-    CREATE TABLE IF NOT EXISTS agentos_auth_meta (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
-  `);
-  const marker = await db.client.query(
-    `INSERT INTO agentos_auth_meta (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`,
-    [BACKFILL_KEY, now],
-  );
-  if (marker.rowCount === 0) return false;
-  await db.client.query(
-    `UPDATE "user" SET "emailVerified" = true WHERE "emailVerified" = false`,
-  );
-  return true;
 }

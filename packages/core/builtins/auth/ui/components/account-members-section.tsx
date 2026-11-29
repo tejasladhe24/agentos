@@ -510,7 +510,7 @@ export function AccountMembersSection({
                                           roleForm.reset({ role: member.role });
                                         }}
                                       >
-                                        Change role
+                                        Switch Role
                                       </DropdownMenuItem>
                                     ) : null}
                                     {onRemoveMember ? (
@@ -524,7 +524,7 @@ export function AccountMembersSection({
                                             setRemovingMember(member);
                                           }}
                                         >
-                                          Remove from organization
+                                          Remove
                                         </DropdownMenuItem>
                                       </>
                                     ) : null}

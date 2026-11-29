@@ -74,31 +74,57 @@ import {
 } from '@agentos/ui/components/table';
 
 import type { AccountOrgMembership } from '../lib/account-types';
+import { Separator } from '@agentos/ui/components/separator';
 
 const orgNameSchema = z.object({
   name: z.string().trim().min(1, 'Organization name is required'),
 });
 
+export type AccountJoinCandidate = {
+  orgId: string;
+  orgName: string;
+  domain: string;
+};
+
+export type AccountPendingJoin = {
+  id: string;
+  orgId: string;
+  orgName: string;
+  status: string;
+};
+
 export type AccountOrganizationSectionProps = {
   orgId: string | null;
   orgs: AccountOrgMembership[];
   isAdmin?: boolean;
+  /** Hide create when tenancy.orgs === 'single' or caller lacks capability. */
+  canCreateOrg?: boolean;
+  /** Hide switch when tenancy.orgSwitching is false. */
+  canSwitchOrg?: boolean;
+  joinCandidate?: AccountJoinCandidate | null;
+  pendingJoinRequest?: AccountPendingJoin | null;
   busy?: boolean;
   onCreateOrg: (name: string) => Promise<void>;
   onSwitchOrg: (orgId: string) => Promise<void>;
   onUpdateOrg?: (orgId: string, name: string) => Promise<void>;
   onDeleteOrg?: (orgId: string) => Promise<void>;
+  onRequestJoin?: (orgId: string) => Promise<void>;
 };
 
 export function AccountOrganizationSection({
   orgId,
   orgs,
   isAdmin = false,
+  canCreateOrg,
+  canSwitchOrg = true,
+  joinCandidate = null,
+  pendingJoinRequest = null,
   busy = false,
   onCreateOrg,
   onSwitchOrg,
   onUpdateOrg,
   onDeleteOrg,
+  onRequestJoin,
 }: AccountOrganizationSectionProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -210,7 +236,9 @@ export function AccountOrganizationSection({
   }
 
   const disabled = busy || pending;
-  const showActionsColumn = isAdmin || orgs.some((o) => o.id !== orgId);
+  const allowCreate = canCreateOrg ?? isAdmin;
+  const showActionsColumn =
+    isAdmin || (canSwitchOrg && orgs.some((o) => o.id !== orgId));
 
   return (
     <FieldSet
@@ -224,7 +252,7 @@ export function AccountOrganizationSection({
             Organizations you belong to and your active tenant workspace.
           </FieldDescription>
         </div>
-        {isAdmin ? (
+        {allowCreate ? (
           <Button
             type="button"
             size="sm"
@@ -245,6 +273,55 @@ export function AccountOrganizationSection({
       </div>
 
       {localError ? <FieldError>{localError}</FieldError> : null}
+
+      {joinCandidate && orgs.length === 0 ? (
+        <div
+          className="flex flex-col rounded-md border border-border"
+          data-slot="join-candidate"
+        >
+          <div className="p-4">
+            <p className="text-sm text-foreground">
+              <span className="font-medium">{joinCandidate.orgName}</span>{' '}
+              already uses{' '}
+              <span className="font-medium">@{joinCandidate.domain}</span>.
+              Request to join as a member.
+            </p>
+          </div>
+          <Separator />
+          <div className="flex items-center gap-2 p-4">
+            {pendingJoinRequest ? (
+              <p className="text-sm text-muted-foreground">
+                Request pending for {pendingJoinRequest.orgName}. An admin will
+                see it under Approvals.
+              </p>
+            ) : onRequestJoin ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={disabled}
+                data-slot="request-join"
+                onClick={() => {
+                  void (async () => {
+                    setPending(true);
+                    setLocalError(null);
+                    try {
+                      await onRequestJoin(joinCandidate.orgId);
+                    } catch (err) {
+                      setLocalError(
+                        err instanceof Error ? err.message : 'Request failed',
+                      );
+                    } finally {
+                      setPending(false);
+                    }
+                  })();
+                }}
+              >
+                Request to join
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <FieldGroup>
         {orgs.length === 0 ? (

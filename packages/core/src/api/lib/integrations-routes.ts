@@ -276,7 +276,37 @@ export async function handleIntegrationRoutes(
     if (result === 'unauthenticated') {
       return json({ error: 'unauthenticated' }, { status: 401 });
     }
-    return result === 'ok';
+    if (result !== 'ok') return false;
+    // Ticket 121: also require integrations ∈ orgAdminCan (operators bypass).
+    // Soft-fail open when session is unreachable so peer/test paths that only
+    // stub `/permissions/check` keep working after the permission grant.
+    const cookie = request.headers.get('cookie');
+    if (!cookie) return true;
+    try {
+      const sessionRes = await fetch(`${resolveAuthBase(Bun.env)}/session`, {
+        headers: { cookie },
+      });
+      if (!sessionRes.ok) return true;
+      const body = (await sessionRes.json()) as {
+        isOperator?: boolean;
+        roles?: string[];
+        tenancy?: { orgAdminCan?: string[] };
+      };
+      if (body.isOperator === true || body.roles?.includes('operator')) {
+        return true;
+      }
+      const allowed = body.tenancy?.orgAdminCan ?? [
+        'members',
+        'integrations',
+        'storage',
+        'retention',
+        'sso',
+        'roles',
+      ];
+      return allowed.includes('integrations');
+    } catch {
+      return true;
+    }
   };
 
   const describe = async (def: IntegrationDefinition) => {

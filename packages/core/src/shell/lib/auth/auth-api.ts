@@ -173,7 +173,7 @@ function sessionFromView(data: AuthSessionView): AuthSessionOk {
   };
 }
 
-/** POST /orgs — create org; creator becomes owner and active org switches. */
+/** POST /orgs — create org; creator becomes org_admin and active org switches. */
 export async function createOrganization(name: string): Promise<AuthSessionOk> {
   const res = await fetch(`${AUTH_API_BASE}/orgs`, {
     method: 'POST',

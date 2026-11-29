@@ -17,7 +17,7 @@ Source: [`.project/portfolio/portfolio-briefs.md`](../../portfolio/portfolio-bri
 
 ## Delivery type
 
-Your own vertical product: demo as `tenancy.preset: 'saas'` (each consumer brand is an org). Delivered to a single brand, use `internal`. Depends on ticket **121** (tenancy presets) — preferred.
+Your own vertical product: demo with multi-org tenancy (each consumer brand is an org). Delivered to a single brand with `tenancy.orgs: 'single'`. Depends on ticket **121** — preferred.
 
 ## Done when
 

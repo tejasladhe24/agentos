@@ -16,4 +16,8 @@ export default defineConfig({
     logoUrl: '/_public/logo.svg',
     faviconUrl: '/_public/favicon.svg',
   },
+  // Default multi-org saas. Use `{ orgs: 'single' }` for one company workspace.
+  tenancy: {
+    orgs: 'multi',
+  },
 });

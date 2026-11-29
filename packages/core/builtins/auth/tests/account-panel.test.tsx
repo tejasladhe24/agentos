@@ -17,7 +17,7 @@ const signedIn = {
   },
   roles: ['admin', 'viewer'],
   orgId: 'org-1',
-  orgs: [{ id: 'org-1', name: 'Demo Organization', role: 'owner' }],
+  orgs: [{ id: 'org-1', name: 'Demo Organization', role: 'org_admin' }],
 };
 
 const panelProps = {
@@ -143,7 +143,7 @@ describe('AccountPanel', () => {
 
   test('organization, roles, and members tables gate create & 3-dot actions to admins', () => {
     const orgs = [
-      { id: 'org-1', name: 'Demo Organization', role: 'owner' },
+      { id: 'org-1', name: 'Demo Organization', role: 'org_admin' },
       { id: 'org-2', name: 'Second Org', role: 'viewer' },
     ];
     const orgNonAdmin = renderToStaticMarkup(
@@ -213,7 +213,7 @@ describe('AccountPanel', () => {
         userId: 'u1',
         email: 'admin@example.com',
         name: 'Admin',
-        role: 'owner',
+        role: 'org_admin',
       },
       {
         userId: 'u2',
