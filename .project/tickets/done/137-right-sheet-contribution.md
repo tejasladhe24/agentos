@@ -1,6 +1,6 @@
 # 137 — Right-side sheet panel UI contribution entrypoint (`ui/right-sheet`)
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

@@ -187,6 +187,17 @@ export function readVerifyParam(search: string): VerifyLinkOutcome | null {
     : null;
 }
 
+/** `?invite=<id>` on `/register` and `/login` (org invitation link). */
+export function readInviteParam(search: string): string | null {
+  const invite = new URLSearchParams(search).get('invite');
+  return invite && invite.length > 0 ? invite : null;
+}
+
+/** Keep the invite across the login ⇄ register switch. */
+export function withInviteParam(path: string, inviteId: string | null): string {
+  return inviteId ? `${path}?invite=${encodeURIComponent(inviteId)}` : path;
+}
+
 export function readResetToken(search: string): string | null {
   const params = new URLSearchParams(search);
   const token = params.get('token');

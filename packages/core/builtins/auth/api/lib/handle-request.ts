@@ -4,9 +4,11 @@ import {
   AUTH_EXACT_ROUTES,
   handleDeleteOrg,
   handleDeleteRole,
+  handleGetInvite,
   handleRevokeOrgInvite,
   handleSetRolePermissions,
   handleUpdateOrg,
+  matchInviteLookupPath,
   matchOrgIdPath,
   matchOrgInvitePath,
   matchRolePath,
@@ -37,6 +39,10 @@ export async function handleAuthRequest(
     if (route.method === method && route.path === path) {
       return route.handle(ctx, request, path);
     }
+  }
+
+  if (method === 'GET' && matchInviteLookupPath(path)) {
+    return handleGetInvite(ctx, request, path);
   }
 
   if (method === 'PUT' && matchRolePermissionsPath(path)) {

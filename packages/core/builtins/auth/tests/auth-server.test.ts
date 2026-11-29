@@ -605,6 +605,17 @@ describe('builtin auth server', () => {
       undefined,
       'viewer',
     );
+    // Every new account owns a default org (ticket 150) and starts in it;
+    // move into the demo org, where the leaver is only a viewer.
+    const switched = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/orgs/switch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: leaverCookie },
+        body: JSON.stringify({ orgId: demoOrgId }),
+      }),
+    );
+    expect(switched.status).toBe(200);
 
     const removed: Array<{ orgId: string; userId: string }> = [];
     ctx.onMemberRemoved = async (input) => {

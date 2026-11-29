@@ -85,34 +85,40 @@ export function ActivityBar() {
   return (
     <TooltipProvider>
       <nav
-        className="flex h-full min-h-0 w-12 shrink-0 flex-col items-center overflow-hidden border-r border-border bg-sidebar py-2"
+        className="h-full min-h-0 w-12 shrink-0 overflow-y-auto overflow-x-hidden border-r border-border bg-sidebar"
         aria-label="Activity bar"
       >
-        <div
-          data-slot="activity-bar-primary"
-          className="flex w-full flex-col items-center gap-1"
-        >
-          {primaryItems.map((item) => (
-            <ActivityIconButton
-              key={item.id}
-              item={item}
-              current={currentFor(item)}
-              onActivate={() => activate(item)}
-            />
-          ))}
-        </div>
-        <div
-          data-slot="activity-bar-secondary"
-          className="mt-auto flex w-full flex-col-reverse items-center gap-1"
-        >
-          {secondaryItems.map((item) => (
-            <ActivityIconButton
-              key={item.id}
-              item={item}
-              current={currentFor(item)}
-              onActivate={() => activate(item)}
-            />
-          ))}
+        {/*
+          min-h-full keeps secondary at the bottom when the rail is short of
+          icons; when primary+secondary exceed the viewport, the nav scrolls.
+        */}
+        <div className="flex min-h-full w-full flex-col items-center py-2">
+          <div
+            data-slot="activity-bar-primary"
+            className="flex w-full flex-col items-center gap-1"
+          >
+            {primaryItems.map((item) => (
+              <ActivityIconButton
+                key={item.id}
+                item={item}
+                current={currentFor(item)}
+                onActivate={() => activate(item)}
+              />
+            ))}
+          </div>
+          <div
+            data-slot="activity-bar-secondary"
+            className="mt-auto flex w-full flex-col-reverse items-center gap-1"
+          >
+            {secondaryItems.map((item) => (
+              <ActivityIconButton
+                key={item.id}
+                item={item}
+                current={currentFor(item)}
+                onActivate={() => activate(item)}
+              />
+            ))}
+          </div>
         </div>
       </nav>
     </TooltipProvider>

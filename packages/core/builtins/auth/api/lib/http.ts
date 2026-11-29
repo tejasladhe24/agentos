@@ -21,13 +21,32 @@ export function mergeSetCookie(from: Headers, into: Headers): void {
   }
 }
 
-/** Cookie header value from a Better Auth `asResponse` result. */
+/**
+ * Cookie header value from a Better Auth `asResponse` result.
+ *
+ * Replays `Set-Cookie` in order, the way a browser would: a later cookie
+ * replaces an earlier one of the same name, and an expired or empty cookie
+ * removes it. Better Auth clears an unusable session cookie
+ * (`session_token=; Max-Age=0`) before issuing the new one, and joining every
+ * pair verbatim would let the empty one win, so the new session is not found.
+ */
 export function cookieHeaderFrom(response: Response): string {
   const cookies =
     typeof response.headers.getSetCookie === 'function'
       ? response.headers.getSetCookie()
       : [];
-  return cookies.map((c) => c.split(';')[0]).join('; ');
+  const jar = new Map<string, string>();
+  for (const cookie of cookies) {
+    const [pair = '', ...attributes] = cookie.split(';');
+    const eq = pair.indexOf('=');
+    if (eq < 0) continue;
+    const name = pair.slice(0, eq).trim();
+    const value = pair.slice(eq + 1).trim();
+    const expired = attributes.some((a) => /^\s*max-age\s*=\s*0*\s*$/i.test(a));
+    if (!value || expired) jar.delete(name);
+    else jar.set(name, value);
+  }
+  return [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
 }
 
 export async function readJsonBody(

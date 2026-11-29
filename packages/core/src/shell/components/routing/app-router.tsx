@@ -152,6 +152,7 @@ function PublicAuthPage({
       return (
         <RegisterPage
           afterSignInPath={config.auth.afterSignInPath}
+          search={search}
           branding={branding}
         />
       );

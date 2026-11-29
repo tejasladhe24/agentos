@@ -182,6 +182,38 @@ export async function createOrgInvite(
   return result.rows[0]!;
 }
 
+export async function getOrganization(
+  db: AuthDb,
+  orgId: string,
+): Promise<Organization | null> {
+  const result = await db.client.query<Organization>(
+    `SELECT id, name, created_at::text AS "createdAt" FROM organizations WHERE id = $1`,
+    [orgId],
+  );
+  return result.rows[0] ?? null;
+}
+
+/** What the invitee needs to see before signing up (no inviter details). */
+export type OrgInvitePreview = {
+  email: string;
+  role: string;
+  orgName: string;
+};
+
+export async function getOrgInvitePreview(
+  db: AuthDb,
+  inviteId: string,
+): Promise<OrgInvitePreview | null> {
+  const result = await db.client.query<OrgInvitePreview>(
+    `SELECT i.email AS email, i.role AS role, o.name AS "orgName"
+     FROM org_invites i
+     JOIN organizations o ON o.id = i.org_id
+     WHERE i.id = $1`,
+    [inviteId],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function listOrgInvites(
   db: AuthDb,
   orgId: string,

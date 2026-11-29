@@ -3,6 +3,7 @@ import { SettingsPage } from '@agentos/core/client/components/settings-page';
 import { useCallback, useEffect, useState } from 'react';
 import {
   useHostApi,
+  useHostNavigation,
   useHostNotifications,
   useSettingsTarget,
 } from '@agentos/core/client';
@@ -89,6 +90,7 @@ function parseMembersPayload(body: string): {
 export default function AuthSettings() {
   const api = useHostApi();
   const notifications = useHostNotifications();
+  const navigation = useHostNavigation();
   const target = useSettingsTarget();
   const section = parseAuthSettingsSection(target.section);
   const [session, setSession] = useState<AccountSessionView | null>(null);
@@ -283,13 +285,20 @@ export default function AuthSettings() {
     const parsed = parseMembersPayload(res.body);
     setMembers(parsed.members);
     setInvites(parsed.invites);
-    const data = JSON.parse(res.body) as { status?: string };
-    await notifications.show(
-      data.status === 'added'
-        ? `${input.email} added to organization`
-        : `Invite sent to ${input.email}`,
-      'info',
-    );
+    const data = JSON.parse(res.body) as {
+      status?: string;
+      emailSent?: boolean;
+    };
+    if (data.status === 'added') {
+      await notifications.show(`${input.email} added to organization`, 'info');
+    } else if (data.emailSent === false) {
+      await notifications.show(
+        `Invite created for ${input.email}, but the email could not be sent`,
+        'warning',
+      );
+    } else {
+      await notifications.show(`Invite emailed to ${input.email}`, 'info');
+    }
   }
 
   async function onRevokeInvite(inviteId: string) {
@@ -337,8 +346,12 @@ export default function AuthSettings() {
     try {
       await api.fetch('/sign-out', { method: 'POST' });
       setSession({ user: null, roles: [], orgId: null, orgs: [] });
-      await notifications.show('Signed out', 'info');
-      window.top!.location.assign('/login');
+      // Settings runs in a sandboxed iframe (`allow-top-navigation` is off),
+      // so `window.top.location` is blocked. Ask the Shell to leave instead.
+      await navigation.openExternal(
+        new URL('/login', window.location.origin).href,
+        { sameTab: true },
+      );
     } finally {
       setBusy(false);
     }

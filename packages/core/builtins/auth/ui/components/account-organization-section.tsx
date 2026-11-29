@@ -445,7 +445,7 @@ export function AccountOrganizationSection({
                                           editForm.reset({ name: org.name });
                                         }}
                                       >
-                                        Update organization
+                                        Edit
                                       </DropdownMenuItem>
                                     ) : null}
                                     {onDeleteOrg ? (
@@ -459,7 +459,7 @@ export function AccountOrganizationSection({
                                             setDeletingOrg(org);
                                           }}
                                         >
-                                          Delete organization
+                                          Delete
                                         </DropdownMenuItem>
                                       </>
                                     ) : null}
@@ -597,8 +597,8 @@ export function AccountOrganizationSection({
             className="flex flex-col gap-4"
           >
             <DialogHeader>
-              <DialogTitle>Update organization</DialogTitle>
-              <DialogDescription>Rename {editingOrg?.name}.</DialogDescription>
+              <DialogTitle>Edit Organization</DialogTitle>
+              <DialogDescription>Rename {editingOrg?.name}</DialogDescription>
             </DialogHeader>
             <editForm.Subscribe selector={(state) => state.isSubmitting}>
               {(isSubmitting) => {

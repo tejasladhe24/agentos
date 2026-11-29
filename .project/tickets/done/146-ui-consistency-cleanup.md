@@ -1,6 +1,6 @@
 # 146 — UI and code consistency cleanup (tech debt)
 
-**Status:** in-progress (partially done; see "As built")
+**Status:** done
 
 ## Goal
 

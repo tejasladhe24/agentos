@@ -1,6 +1,6 @@
 # 141 — Events builtin: auth, org scope, and hardened routes
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

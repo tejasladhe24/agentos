@@ -153,24 +153,26 @@ Agents must never promote tickets to `done/` themselves.
 133. Ticket reconciliation: promote covered in-progress → done — **done** (127–130, 132 → `done/`)
 134. Right sidebar UI contribution entrypoint (`ui/right-sidebar`) and Files details migration — **done**
 135. Shell routing with TanStack Router (URL-addressable views, nested shell layout) — **done**
-136. Full-page views for Approvals and Extensions Manager
-137. Right-side sheet panel UI contribution entrypoint (`ui/right-sheet`)
-138. Notifications extension right-sheet UI (`/recent` inbox)
-139. Extension error & warning reporting to Notifications API (`/recent`)
+136. Full-page views for Approvals and Extensions Manager — **done**
+137. Right-side sheet panel UI contribution entrypoint (`ui/right-sheet`) — **done**
+138. Notifications extension right-sheet UI (`/recent` inbox) — **done**
+139. Extension error & warning reporting to Notifications API (`/recent`) — **done**
 140. Durable functions runtime (approval-gated, event-driven) on db-store
-141. Events builtin: auth, org scope, and hardened routes (security prerequisite for 142)
-142. Extension UI event bus (Shell-brokered pub/sub; replaces direct cross-extension wiring)
-143. Replace `BroadcastChannel` hooks with bus-backed shared state
-144. Remove direct cross-extension calls from extension UIs (`host.auth` / `host.notifications` / `host.files`)
-145. Shell and extension performance: HITL events, lazy frames, theme without reload
-146. UI and code consistency cleanup (tech debt audit)
-147. Auth: email verification for email/password sign-up
-148. Storage: remove SQLite defaults and use Postgres only
-149. Deployed email/SMS: forward provider env to the container and fail closed without a provider
+141. Events builtin: auth, org scope, and hardened routes (security prerequisite for 142) — **done**
+142. Extension UI event bus (Shell-brokered pub/sub; replaces direct cross-extension wiring) — **done**
+143. Replace `BroadcastChannel` hooks with bus-backed shared state — **done**
+144. Remove direct cross-extension calls from extension UIs (`host.auth` / `host.notifications` / `host.files`) — **done**
+145. Shell and extension performance: HITL events, lazy frames, theme without reload — **done**
+146. UI and code consistency cleanup (tech debt audit) — **done**
+147. Auth: email verification for email/password sign-up — **done**
+148. Storage: remove SQLite defaults and use Postgres only — **done**
+149. Deployed email/SMS: forward provider env to the container and fail closed without a provider — **done**
+150. Auth: put every new account in an organization (invite email + default org on sign-up)
+151. Ticket reconciliation: promote covered in-progress → done — **done** (136–139, 141–149 → `done/`)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**121**, **123**–**126**, **140**–**146**. `in-progress/` — **136**–**139**, **147** (merged to `dev`; pending reconciliation), **148**, **149**.
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**121**, **123**–**126**, **140**. `in-progress/` — **150**.
 
-**Event bus / tech debt (audit):** **141** first (events auth), then **142** (Shell-brokered bus) → **143** (drop `BroadcastChannel`) and **144** (drop direct cross-extension calls). **145** (performance) can start after **142**. **146** (consistency) after **143** and **144** to avoid file-move conflicts.
+**Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
 **BYOK + storage mounts:** **103**–**114** done (reconciled in **122**). Later: **115**–**118**. Follow-ups: **119** (streaming uploads), **120** (UploadThing index listing).
 

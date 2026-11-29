@@ -1,6 +1,6 @@
 # 147 — Auth: email verification for email/password sign-up
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # 138 — Notifications extension right-sheet UI (`/recent` inbox)
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

@@ -70,6 +70,40 @@ export function renderPasswordResetEmail(input: {
   };
 }
 
+/**
+ * Invite link on the Shell origin. The register page reads `invite`, shows the
+ * org and prefills the invited address. The id only identifies the invite;
+ * joining is decided by the verified email of the account.
+ */
+export function buildInviteUrl(appOrigin: string, inviteId: string): string {
+  const origin = appOrigin.replace(/\/+$/, '');
+  return `${origin}/register?invite=${encodeURIComponent(inviteId)}`;
+}
+
+export function renderOrgInviteEmail(input: {
+  to: string;
+  url: string;
+  orgName: string;
+  role: string;
+  invitedBy: string;
+  appName?: string;
+}): AuthEmailMessage {
+  const appName = input.appName ?? 'AgentOS';
+  return {
+    to: input.to,
+    subject: `${input.invitedBy} invited you to join ${input.orgName} on ${appName}`,
+    body: [
+      `${input.invitedBy} invited you to join ${input.orgName} on ${appName} as ${input.role}.`,
+      '',
+      'Open this link to create your account and join:',
+      input.url,
+      '',
+      'If you already have an account, sign in with this email address and you will be added automatically.',
+      'If you were not expecting this invitation, you can ignore this email.',
+    ].join('\n'),
+  };
+}
+
 /** Mark one user verified (demo seed users, backfill). */
 export async function markEmailVerified(
   db: AuthDb,

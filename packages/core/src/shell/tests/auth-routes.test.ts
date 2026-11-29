@@ -8,10 +8,12 @@ import {
   matchPublicExtensionRoute,
   navigateApp,
   normalizePathname,
+  readInviteParam,
   readNextParam,
   readResetToken,
   readVerifyParam,
   registerAppNavigator,
+  withInviteParam,
   type PublicExtensionRoute,
 } from '@agentos/core/shell/lib';
 import type { RegistryModel } from '@agentos/core/vite/lib/types';
@@ -78,6 +80,14 @@ describe('auth routes', () => {
     expect(readVerifyParam('?verify=<script>')).toBeNull();
     expect(readVerifyParam('')).toBeNull();
     expect(readResetToken('?token=abc')).toBe('abc');
+    expect(readInviteParam('?invite=abc-123')).toBe('abc-123');
+    expect(readInviteParam('?invite=')).toBeNull();
+    expect(readInviteParam('')).toBeNull();
+  });
+
+  test('withInviteParam keeps the invite across login/register', () => {
+    expect(withInviteParam('/login', 'abc-123')).toBe('/login?invite=abc-123');
+    expect(withInviteParam('/register', null)).toBe('/register');
   });
 
   describe('navigateApp', () => {

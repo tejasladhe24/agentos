@@ -1,6 +1,6 @@
 # 139 — Extension error & warning reporting to Notifications API (`/recent`)
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

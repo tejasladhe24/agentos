@@ -2,6 +2,8 @@ import { purgeUserSecrets } from '@agentos/core/api/secrets';
 
 import { DEMO_VIEWER, PERMISSION_ROLES_MANAGE } from './constants';
 import type { AuthContext } from './create-auth';
+import { provisionUserOrg } from './default-org';
+import { buildInviteUrl, renderOrgInviteEmail } from './email-verification';
 import {
   apiErrorResponse,
   cookieHeaderFrom,
@@ -11,13 +13,14 @@ import {
   readJsonBody,
 } from './http';
 import {
-  acceptPendingInvitesForUser,
   addOrgMember,
   createOrgInvite,
   createOrganization,
   deleteOrgInvite,
   deleteOrganization,
   findUserByEmail,
+  getOrganization,
+  getOrgInvitePreview,
   isOrgMember,
   listOrgInvites,
   listOrgMembers,
@@ -156,6 +159,8 @@ async function sessionJsonFromAuthResponse(
   request: Request,
   authResponse: Response,
   messages: { failure: string; missingSession: string },
+  /** Runs once the session exists, before the payload (orgs) is read. */
+  onSession?: (session: AuthSession) => Promise<void>,
 ): Promise<Response> {
   if (!authResponse.ok) {
     return forwardAuthFailure(authResponse, messages.failure);
@@ -173,6 +178,7 @@ async function sessionJsonFromAuthResponse(
       { status: 500, headers: outHeaders },
     );
   }
+  await onSession?.(session);
   return json(await sessionPayload(ctx, session), {
     status: 200,
     headers: outHeaders,
@@ -403,10 +409,20 @@ export async function handleSignIn(
         { status: 403 },
       );
     }
-    return sessionJsonFromAuthResponse(ctx, request, response, {
-      failure: 'sign-in failed',
-      missingSession: 'sign-in succeeded but no session',
-    });
+    // Heals accounts that have no org yet (created before default orgs, or
+    // removed from every org) and accepts invites for users who sign in.
+    return sessionJsonFromAuthResponse(
+      ctx,
+      request,
+      response,
+      {
+        failure: 'sign-in failed',
+        missingSession: 'sign-in succeeded but no session',
+      },
+      async (session) => {
+        await provisionUserOrg(ctx.db, session.user);
+      },
+    );
   } catch (error) {
     return apiErrorResponse(error, 'sign-in failed', 401);
   }
@@ -483,11 +499,7 @@ export async function handleSignUp(
     }
 
     await assignUserRole(ctx.db, session.user.id, DEMO_VIEWER.role);
-    await acceptPendingInvitesForUser(
-      ctx.db,
-      session.user.id,
-      session.user.email,
-    );
+    await provisionUserOrg(ctx.db, session.user);
 
     return json(await sessionPayload(ctx, session), {
       status: 200,
@@ -539,8 +551,9 @@ export function verifyWithoutSessionRedirect(response: Response): Response {
  * with `autoSignInAfterVerification`, sets the session cookie before it
  * redirects to `callbackURL`.
  *
- * Sign-up no longer has a session to hang the default role and pending org
- * invites on, so they run here, once the link has created a session.
+ * Sign-up no longer has a session to hang the default role and the user's org
+ * on, so they run here, once the link has created a session: pending invites
+ * are accepted, and a user with no invite gets their default org.
  */
 export async function handleVerifyEmail(
   ctx: AuthContext,
@@ -559,11 +572,7 @@ export async function handleVerifyEmail(
   });
   if (session) {
     await assignUserRole(ctx.db, session.user.id, DEMO_VIEWER.role);
-    await acceptPendingInvitesForUser(
-      ctx.db,
-      session.user.id,
-      session.user.email,
-    );
+    await provisionUserOrg(ctx.db, session.user);
   }
   return response;
 }
@@ -851,6 +860,13 @@ export async function handleInviteOrgMember(
     role,
     invitedBy: gate.session.user.email,
   });
+  const emailSent = await sendInviteEmail(ctx, {
+    inviteId: invite.id,
+    orgId: gate.orgId,
+    to: email,
+    role,
+    invitedBy: gate.session.user.name || gate.session.user.email,
+  });
   const [members, invites] = await Promise.all([
     listOrgMembers(ctx.db, gate.orgId),
     listOrgInvites(ctx.db, gate.orgId),
@@ -858,10 +874,65 @@ export async function handleInviteOrgMember(
   return json({
     orgId: gate.orgId,
     status: 'invited',
+    emailSent,
     invite,
     members,
     invites,
   });
+}
+
+/**
+ * Email the invite link. The invite row is already stored, so a delivery
+ * failure must not undo it: report `false` and let the admin follow up.
+ */
+async function sendInviteEmail(
+  ctx: AuthContext,
+  input: {
+    inviteId: string;
+    orgId: string;
+    to: string;
+    role: string;
+    invitedBy: string;
+  },
+): Promise<boolean> {
+  if (!ctx.emailConfigured) return false;
+  try {
+    const org = await getOrganization(ctx.db, input.orgId);
+    await ctx.sendEmail(
+      renderOrgInviteEmail({
+        to: input.to,
+        url: buildInviteUrl(ctx.appOrigin, input.inviteId),
+        orgName: org?.name ?? 'an organization',
+        role: input.role,
+        invitedBy: input.invitedBy,
+      }),
+    );
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[agentos auth] invite email to ${input.to} failed: ${message}`,
+    );
+    return false;
+  }
+}
+
+/**
+ * `GET /invites/:id` (public). Tells the register / login pages which org the
+ * link is for and which address to prefill. Unknown, revoked, or already
+ * accepted invites are a plain 404.
+ */
+export async function handleGetInvite(
+  ctx: AuthContext,
+  _request: Request,
+  path: string,
+): Promise<Response> {
+  const inviteId = decodeURIComponent(path.slice('/invites/'.length)).trim();
+  const preview = inviteId ? await getOrgInvitePreview(ctx.db, inviteId) : null;
+  if (!preview) {
+    return json({ error: 'invite not found' }, { status: 404 });
+  }
+  return json(preview);
 }
 
 export async function handleRevokeOrgInvite(
@@ -1176,6 +1247,13 @@ export function matchOrgIdPath(path: string): boolean {
   return (
     rest.length > 0 && !rest.includes('/') && !RESERVED_ORG_SEGMENTS.has(rest)
   );
+}
+
+/** `/invites/:id` — public invite preview (distinct from `/orgs/invites/:id`). */
+export function matchInviteLookupPath(path: string): boolean {
+  if (!path.startsWith('/invites/')) return false;
+  const rest = path.slice('/invites/'.length);
+  return rest.length > 0 && !rest.includes('/');
 }
 
 export function matchOrgInvitePath(path: string): boolean {

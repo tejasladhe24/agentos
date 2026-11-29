@@ -254,5 +254,7 @@ describe('ActivityBar layout regions', () => {
     expect(html).toContain('data-slot="activity-bar-secondary"');
     expect(html).toContain('aria-label="Home"');
     expect(html).toContain('aria-label="Extensions"');
+    // Short viewports: the rail scrolls instead of clipping icons.
+    expect(html).toContain('overflow-y-auto');
   });
 });

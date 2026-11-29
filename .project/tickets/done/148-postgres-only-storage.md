@@ -1,6 +1,6 @@
 # 148 — Storage: remove SQLite defaults and use Postgres only
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

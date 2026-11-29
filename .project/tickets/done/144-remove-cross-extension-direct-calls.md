@@ -1,6 +1,6 @@
 # 144 — Remove direct cross-extension calls from extension UIs
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 
