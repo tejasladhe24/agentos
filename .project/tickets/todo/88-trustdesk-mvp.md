@@ -33,3 +33,4 @@ Your own vertical product: demo with default multi-org tenancy (each SaaS compan
 
 - V1 modules (library, trust-center, …) are follow-ups; keep this ticket MVP-scoped.
 - Do not start until the user explicitly asks to build.
+- **RBAC:** prefer epic **154** — declare questionnaire/review permissions on the extension catalog and assign via permission groups. Do **not** add membership roles like `reviewer` / `sales`.

@@ -11,6 +11,10 @@ Let a `saas` deployment show **each customer org its own branding** — logo, na
 - Ticket **44** (branding in `agentos.config.ts`) — done
 - Ticket **121** (tenancy presets)
 
+## Related
+
+- Epic **154** — Organization › Branding mutations should be `system_admin` and/or `org_admin` (plus any delegated permission group), not portfolio roles.
+
 ## Scope
 
 1. **Org branding** — per-org overrides for `appName`, `logoUrl`, `faviconUrl`, theme colors; stored in db-store, assets in files.
