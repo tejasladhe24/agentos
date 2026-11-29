@@ -1,6 +1,8 @@
 import type {
   AccountOrgInvite,
   AccountOrgMember,
+  AccountPermissionCatalogResource,
+  AccountPermissionGroup,
   AccountRoleEntry,
   AccountSessionView,
 } from './account-types';
@@ -59,4 +61,37 @@ export function parseMembersPayload(body: string): {
     members: data.members ?? [],
     invites: data.invites ?? [],
   };
+}
+
+export function parsePermissionGroupsPayload(body: string): {
+  orgId: string | null;
+  groups: AccountPermissionGroup[];
+} {
+  const data = JSON.parse(body) as {
+    orgId?: string;
+    groups?: AccountPermissionGroup[];
+  };
+  return {
+    orgId: data.orgId ?? null,
+    groups: data.groups ?? [],
+  };
+}
+
+export function parsePermissionGroupPayload(
+  body: string,
+): AccountPermissionGroup {
+  const data = JSON.parse(body) as { group?: AccountPermissionGroup };
+  if (!data.group?.id) {
+    throw new Error('invalid permission group payload');
+  }
+  return data.group;
+}
+
+export function parsePermissionCatalogPayload(
+  body: string,
+): AccountPermissionCatalogResource[] {
+  const data = JSON.parse(body) as {
+    resources?: AccountPermissionCatalogResource[];
+  };
+  return data.resources ?? [];
 }

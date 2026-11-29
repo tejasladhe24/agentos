@@ -33,13 +33,14 @@ import {
   parseRolesPayload,
   parseSession,
 } from './lib/parse-account-payloads';
+import { useAccountPermissionGroups } from './lib/use-account-permission-groups';
 import { useAccountSso } from './lib/use-account-sso';
 
 /**
  * Auth extension settings view — mounted by the Shell Settings host.
  *
  * - `profile`: Profile, Security, and Session
- * - `organization`: Organizations, Roles, and Members
+ * - `organization`: Organizations, Permission groups, Roles, and Members
  */
 export default function AuthSettings() {
   const api = useHostApi();
@@ -92,6 +93,20 @@ export default function AuthSettings() {
     onSetSsoRequired,
   } = useAccountSso(api, notifications, refreshOrgDetails);
 
+  const {
+    permissionGroups,
+    permissionCatalog,
+    clearPermissionGroups,
+    refreshPermissionGroups,
+    onRefreshPermissionGroup,
+    onCreatePermissionGroup,
+    onUpdatePermissionGroup,
+    onSetPermissionGroupPermissions,
+    onDeletePermissionGroup,
+    onAddPermissionGroupMember,
+    onRemovePermissionGroupMember,
+  } = useAccountPermissionGroups(api, notifications);
+
   const refreshSession = useCallback(async () => {
     const res = await api.fetch('/session');
     if (res.status === 401) {
@@ -113,14 +128,24 @@ export default function AuthSettings() {
     setError(null);
     if (next.user && next.orgId) {
       await refreshOrgDetails();
+      await refreshPermissionGroups();
       await refreshSsoDetails();
     } else {
       setAvailableRoles([]);
+      clearPermissionGroups();
       setMembers([]);
       setInvites([]);
       clearSsoState();
     }
-  }, [api, clearSsoState, notifications, refreshOrgDetails, refreshSsoDetails]);
+  }, [
+    api,
+    clearPermissionGroups,
+    clearSsoState,
+    notifications,
+    refreshOrgDetails,
+    refreshPermissionGroups,
+    refreshSsoDetails,
+  ]);
 
   useEffect(() => {
     void refreshSession();
@@ -423,6 +448,8 @@ export default function AuthSettings() {
               canManageSso={canManageSso}
               busy={busy}
               availableRoles={availableRoles}
+              permissionGroups={permissionGroups}
+              permissionCatalog={permissionCatalog}
               members={members}
               invites={invites}
               ssoConnections={ssoConnections}
@@ -435,6 +462,19 @@ export default function AuthSettings() {
               onRequestJoin={toastFailures(onRequestJoin)}
               onSaveRole={toastFailures(onSaveRole)}
               onDeleteRole={toastFailures(onDeleteRole)}
+              onRefreshPermissionGroup={toastFailures(onRefreshPermissionGroup)}
+              onCreatePermissionGroup={toastFailures(onCreatePermissionGroup)}
+              onUpdatePermissionGroup={toastFailures(onUpdatePermissionGroup)}
+              onSetPermissionGroupPermissions={toastFailures(
+                onSetPermissionGroupPermissions,
+              )}
+              onDeletePermissionGroup={toastFailures(onDeletePermissionGroup)}
+              onAddPermissionGroupMember={toastFailures(
+                onAddPermissionGroupMember,
+              )}
+              onRemovePermissionGroupMember={toastFailures(
+                onRemovePermissionGroupMember,
+              )}
               onInviteMember={toastFailures(onInviteMember)}
               onRevokeInvite={toastFailures(onRevokeInvite)}
               onChangeMemberRole={toastFailures(onChangeMemberRole)}

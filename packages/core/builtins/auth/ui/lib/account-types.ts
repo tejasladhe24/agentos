@@ -9,6 +9,33 @@ export type AccountRoleEntry = {
   permissions: string[];
 };
 
+/** One permission group from `GET /permission-groups` (ticket 157/158). */
+export type AccountPermissionGroup = {
+  id: string;
+  orgId: string;
+  name: string;
+  description: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  permissions?: string[];
+  memberUserIds?: string[];
+};
+
+export type AccountPermissionCatalogAction = {
+  id: string;
+  label: string;
+  permission: string;
+};
+
+export type AccountPermissionCatalogResource = {
+  resource: string;
+  label: string;
+  extensionId: string;
+  kind: string;
+  actions: AccountPermissionCatalogAction[];
+};
+
 export type AccountOrgMember = {
   userId: string;
   email: string;

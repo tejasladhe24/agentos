@@ -196,7 +196,8 @@ describe('AccountPanel', () => {
     expect(rolesNonAdmin).toContain('org_member');
     expect(rolesNonAdmin).not.toContain('data-slot="role-row-actions"');
 
-    const rolesAdmin = renderToStaticMarkup(
+    // Org admins see roles read-only; product grants use Permission groups.
+    const rolesOrgAdmin = renderToStaticMarkup(
       createElement(AccountRolesSection, {
         roles: ['org_admin'],
         availableRoles,
@@ -205,8 +206,23 @@ describe('AccountPanel', () => {
         onDeleteRole: noopAsync,
       }),
     );
-    expect(rolesAdmin).toContain('data-slot="create-role-trigger"');
-    expect(rolesAdmin).toContain('data-slot="role-row-actions"');
+    expect(rolesOrgAdmin).toContain('Permission groups');
+    expect(rolesOrgAdmin).not.toContain('data-slot="create-role-trigger"');
+    expect(rolesOrgAdmin).not.toContain('data-slot="role-row-actions"');
+
+    // Platform operators may still edit role defaults (advanced).
+    const rolesSystemAdmin = renderToStaticMarkup(
+      createElement(AccountRolesSection, {
+        roles: ['system_admin'],
+        availableRoles,
+        isAdmin: true,
+        allowAdvancedEdit: true,
+        onSaveRole: noopAsync,
+        onDeleteRole: noopAsync,
+      }),
+    );
+    expect(rolesSystemAdmin).toContain('data-slot="create-role-trigger"');
+    expect(rolesSystemAdmin).toContain('data-slot="role-row-actions"');
 
     const members = [
       {

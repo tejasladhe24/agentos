@@ -138,7 +138,32 @@ included).
 
 Invalid resource/action ids are dropped at scan time (with a console warning).
 Match today's route checks when seeding builtins; renaming every handler is a
-later ticket. Permission **groups** and assignment UI land in tickets 157–158.
+later ticket. Org admins compose catalog actions into **permission groups**
+(Auth › Organization) and assign them to members; `/permissions/check` unions
+role defaults with group grants.
+
+### UI boundary: `<Can>` vs `adminOnly`
+
+| Mechanism                                                         | Where                                 | Purpose                                                                     |
+| ----------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| `meta.json` `settings[].adminOnly` / `entries[].adminOnly`        | Settings chrome                       | Coarse: hide whole sections/entries from non-admins                         |
+| `<Can permission="files.write">` / `CanAny` / `CanAll` / `useCan` | Extension UI (`@agentos/core/client`) | Fine-grained: hide actions while a check is pending or denied (fail closed) |
+
+Do not remove `adminOnly` when adding `<Can>` — they stack. Example:
+
+```tsx
+import { Can } from '@agentos/core/client';
+
+export default function Page() {
+  return (
+    <Can permission="email.send" fallback={<p>Send not allowed</p>}>
+      <ComposeForm />
+    </Can>
+  );
+}
+```
+
+API enforcement remains authoritative; `<Can>` only shapes the UI.
 
 ## Public (unauthenticated) routes
 
@@ -335,12 +360,12 @@ An extension UI talks to its **own** API through `useHostApi().fetch('/path')`. 
 
 1. **Host capabilities** for shared platform needs — the Shell calls the builtin on the UI's behalf, so UI code carries no `/api/ext/<other>/…` strings:
 
-   | Capability                                                                   | Replaces                                                                                                              |
-   | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-   | `useHostAuth().can(permission)`                                              | `POST /api/ext/auth/permissions/check`. Cached per session; `false` when signed out; rejects when auth is unreachable |
-   | `useHostNotifications().send(input)`                                         | `POST /api/ext/notifications/notify`                                                                                  |
-   | `useHostNotifications().getEmailPreferences()` / `setEmailPreferences(from)` | `/api/ext/notifications/preferences/email`                                                                            |
-   | `useHostFiles().blobUrl(key)` / `useFilesBlobUrl(key)`                       | `/api/ext/files/blobs/<key>`                                                                                          |
+   | Capability                                                                   | Replaces                                                                                                             |
+   | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+   | `useHostAuth().can(permission)` / `<Can permission="…">`                     | `POST /api/ext/auth/permissions/check`. Cached per session; `<Can>` / `useCan` fail closed while loading or on error |
+   | `useHostNotifications().send(input)`                                         | `POST /api/ext/notifications/notify`                                                                                 |
+   | `useHostNotifications().getEmailPreferences()` / `setEmailPreferences(from)` | `/api/ext/notifications/preferences/email`                                                                           |
+   | `useHostFiles().blobUrl(key)` / `useFilesBlobUrl(key)`                       | `/api/ext/files/blobs/<key>`                                                                                         |
 
 2. **Declared dependency** for anything without a capability: list the other extension in `meta.json` and build the path with `extensionPath(id, path)` from `@agentos/core/client`.
 

@@ -170,7 +170,7 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 | `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets    |
 | `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants for a role          |
 
-**Permission groups (ticket 157)** — org-scoped named rule sets (product/app access). Mutating APIs require `system_admin` or `org_admin` with `orgAdminCan` including `roles` (and `auth.roles.manage`). Group create/update/delete and membership changes are audited.
+**Permission groups (tickets 157–158)** — org-scoped named rule sets (product/app access). Mutating APIs require `system_admin` or `org_admin` with `orgAdminCan` including `roles` (and `auth.roles.manage`). Group create/update/delete and membership changes are audited. Auth Settings › Organization ships a catalog-driven editor (resource → actions); free-text role permission editing is advanced/operator-only. UI surfaces gate with `<Can>` / `useCan` from `@agentos/core/client`.
 
 | Method   | Path                                                  | Role                                                       |
 | -------- | ----------------------------------------------------- | ---------------------------------------------------------- |
