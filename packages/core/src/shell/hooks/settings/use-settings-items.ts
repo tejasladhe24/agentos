@@ -53,7 +53,10 @@ export function useSettingsItems(
 
   const sessionRoles = useShellStore((s) => s.sessionRoles);
   const isAdmin = isAdminRoles(sessionRoles);
-  const operator = sessionRoles != null && sessionRoles.includes('operator');
+  const operator =
+    sessionRoles != null &&
+    (sessionRoles.includes('system_admin') ||
+      sessionRoles.includes('operator'));
 
   const items = useMemo(
     () =>

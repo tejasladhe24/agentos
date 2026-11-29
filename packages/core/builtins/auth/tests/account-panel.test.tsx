@@ -15,7 +15,7 @@ const signedIn = {
     email: 'admin@example.com',
     name: 'Admin',
   },
-  roles: ['admin', 'viewer'],
+  roles: ['system_admin', 'org_admin'],
   orgId: 'org-1',
   orgs: [{ id: 'org-1', name: 'Demo Organization', role: 'org_admin' }],
 };
@@ -100,8 +100,8 @@ describe('AccountPanel', () => {
       }),
     );
     expect(html).toContain('data-slot="account-roles"');
-    expect(html).toContain('admin');
-    expect(html).toContain('viewer');
+    expect(html).toContain('system_admin');
+    expect(html).toContain('org_admin');
     expect(html).not.toContain('data-slot="account-profile"');
   });
 
@@ -144,7 +144,7 @@ describe('AccountPanel', () => {
   test('organization, roles, and members tables gate create & 3-dot actions to admins', () => {
     const orgs = [
       { id: 'org-1', name: 'Demo Organization', role: 'org_admin' },
-      { id: 'org-2', name: 'Second Org', role: 'viewer' },
+      { id: 'org-2', name: 'Second Org', role: 'org_member' },
     ];
     const orgNonAdmin = renderToStaticMarkup(
       createElement(AccountOrganizationSection, {
@@ -178,12 +178,12 @@ describe('AccountPanel', () => {
     expect(orgAdmin).toContain('data-slot="org-row-actions"');
 
     const availableRoles = [
-      { role: 'admin', permissions: ['*'] },
-      { role: 'viewer', permissions: ['files.read', 'audit.read'] },
+      { role: 'org_admin', permissions: ['*'] },
+      { role: 'org_member', permissions: ['files.read', 'audit.read'] },
     ];
     const rolesNonAdmin = renderToStaticMarkup(
       createElement(AccountRolesSection, {
-        roles: ['viewer'],
+        roles: ['org_member'],
         availableRoles,
         isAdmin: false,
       }),
@@ -192,13 +192,13 @@ describe('AccountPanel', () => {
     expect(rolesNonAdmin).toContain('data-slot="roles-search"');
     expect(rolesNonAdmin).toContain('data-slot="roles-filter"');
     expect(rolesNonAdmin).toContain('data-slot="roles-sort"');
-    expect(rolesNonAdmin).toContain('admin');
-    expect(rolesNonAdmin).toContain('viewer');
+    expect(rolesNonAdmin).toContain('org_admin');
+    expect(rolesNonAdmin).toContain('org_member');
     expect(rolesNonAdmin).not.toContain('data-slot="role-row-actions"');
 
     const rolesAdmin = renderToStaticMarkup(
       createElement(AccountRolesSection, {
-        roles: ['admin'],
+        roles: ['org_admin'],
         availableRoles,
         isAdmin: true,
         onSaveRole: noopAsync,
@@ -219,14 +219,14 @@ describe('AccountPanel', () => {
         userId: 'u2',
         email: 'viewer@example.com',
         name: 'Viewer',
-        role: 'viewer',
+        role: 'org_member',
       },
     ];
     const membersNonAdmin = renderToStaticMarkup(
       createElement(AccountMembersSection, {
         members,
         currentUserId: 'u2',
-        availableRoles: ['admin', 'viewer'],
+        availableRoles: ['org_admin', 'org_member'],
         isAdmin: false,
       }),
     );
@@ -246,13 +246,13 @@ describe('AccountPanel', () => {
             id: 'inv-1',
             orgId: 'org-1',
             email: 'pending@example.com',
-            role: 'reviewer',
+            role: 'org_member',
             invitedBy: 'admin@example.com',
             createdAt: '2026-01-01T00:00:00.000Z',
           },
         ],
         currentUserId: 'u1',
-        availableRoles: ['admin', 'viewer', 'reviewer'],
+        availableRoles: ['org_admin', 'org_member'],
         isAdmin: true,
         onInviteMember: noopAsync,
         onRevokeInvite: noopAsync,

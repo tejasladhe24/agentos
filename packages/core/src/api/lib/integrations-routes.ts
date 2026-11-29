@@ -288,11 +288,17 @@ export async function handleIntegrationRoutes(
       });
       if (!sessionRes.ok) return true;
       const body = (await sessionRes.json()) as {
+        isSystemAdmin?: boolean;
         isOperator?: boolean;
         roles?: string[];
         tenancy?: { orgAdminCan?: string[] };
       };
-      if (body.isOperator === true || body.roles?.includes('operator')) {
+      if (
+        body.isOperator === true ||
+        body.isSystemAdmin === true ||
+        body.roles?.includes('system_admin') ||
+        body.roles?.includes('operator')
+      ) {
         return true;
       }
       const allowed = body.tenancy?.orgAdminCan ?? [

@@ -68,7 +68,7 @@ export function AccountSsoSection(props: Props) {
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [samlMetadataUrl, setSamlMetadataUrl] = useState('');
-  const [defaultRole, setDefaultRole] = useState('member');
+  const [defaultRole, setDefaultRole] = useState('org_member');
   const [newDomain, setNewDomain] = useState('');
   const [newDomainProviderId, setNewDomainProviderId] = useState('');
   const [verifyDomain, setVerifyDomain] = useState('');
@@ -201,10 +201,18 @@ export function AccountSsoSection(props: Props) {
             )}
             <Field>
               <FieldLabel>Default role</FieldLabel>
-              <Input
+              <Select
                 value={defaultRole}
-                onChange={(e) => setDefaultRole(e.target.value)}
-              />
+                onValueChange={(value) => setDefaultRole(value ?? 'org_member')}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="org_member" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="org_member">org_member</SelectItem>
+                  <SelectItem value="org_admin">org_admin</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
           </div>
           <div className="mt-3">

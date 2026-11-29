@@ -102,7 +102,7 @@ describe('builtin auth server', () => {
       roles: string[];
     };
     expect(body.user.email).toBe(DEMO_ADMIN.email);
-    expect(body.roles).toContain('admin');
+    expect(body.roles).toContain('system_admin');
 
     const session = await handleAuthRequest(
       ctx,
@@ -116,7 +116,7 @@ describe('builtin auth server', () => {
       roles: string[];
     };
     expect(sessionBody.user.email).toBe(DEMO_ADMIN.email);
-    expect(sessionBody.roles).toContain('admin');
+    expect(sessionBody.roles).toContain('system_admin');
   });
 
   test('unauthenticated /permissions/check → 401', async () => {
@@ -215,7 +215,7 @@ describe('builtin auth server', () => {
     expect(body.user.email).toBe(DEMO_ADMIN.email);
   });
 
-  test('sign-up waits for verification; the verified account gets the viewer role', async () => {
+  test('sign-up waits for verification; the verified account gets org_admin of their default org', async () => {
     const email = `newbie-${Date.now()}@example.com`;
     const signUp = await handleAuthRequest(
       ctx,
@@ -246,7 +246,7 @@ describe('builtin auth server', () => {
       roles: string[];
     };
     expect(body.user.email).toBe(email);
-    expect(body.roles).toContain('viewer');
+    expect(body.roles).toContain('org_admin');
   });
 
   test('update-profile changes display name on session', async () => {
@@ -474,9 +474,12 @@ describe('builtin auth server', () => {
       roles: string[];
       permissions: Array<{ role: string; permission: string }>;
     };
-    expect(rolesBody.roles).toContain('admin');
+    expect(rolesBody.roles).toContain('system_admin');
+    expect(rolesBody.roles).toContain('org_admin');
+    expect(rolesBody.roles).toContain('org_member');
     expect(rolesBody.roles).toContain('external_viewer');
-    expect(rolesBody.roles).toContain('reviewer');
+    expect(rolesBody.roles).not.toContain('reviewer');
+    expect(rolesBody.roles).not.toContain('operator');
 
     const membersRes = await handleAuthRequest(
       ctx,
@@ -493,8 +496,31 @@ describe('builtin auth server', () => {
       (m) => m.email === DEMO_VIEWER.email,
     );
     expect(viewerMember).toBeTruthy();
+    expect(viewerMember!.role).toBe('org_member');
 
     const assigned = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/orgs/members/roles', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          userId: viewerMember!.userId,
+          role: 'org_admin',
+        }),
+      }),
+    );
+    expect(assigned.status).toBe(200);
+    const assignedBody = (await assigned.json()) as {
+      members: Array<{ userId: string; role: string }>;
+    };
+    expect(
+      assignedBody.members.find((m) => m.userId === viewerMember!.userId)?.role,
+    ).toBe('org_admin');
+
+    const forbiddenLegacy = await handleAuthRequest(
       ctx,
       new Request('http://127.0.0.1:6110/orgs/members/roles', {
         method: 'POST',
@@ -508,13 +534,24 @@ describe('builtin auth server', () => {
         }),
       }),
     );
-    expect(assigned.status).toBe(200);
-    const assignedBody = (await assigned.json()) as {
-      members: Array<{ userId: string; role: string }>;
-    };
-    expect(
-      assignedBody.members.find((m) => m.userId === viewerMember!.userId)?.role,
-    ).toBe('reviewer');
+    expect(forbiddenLegacy.status).toBe(400);
+
+    // Restore demo member role so later tests keep non-admin expectations.
+    const restored = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/orgs/members/roles', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({
+          userId: viewerMember!.userId,
+          role: 'org_member',
+        }),
+      }),
+    );
+    expect(restored.status).toBe(200);
   });
 
   test('forgot-password + reset-password round-trip', async () => {
@@ -604,10 +641,10 @@ describe('builtin auth server', () => {
       ctx.db,
       leaver.user.id,
       undefined,
-      'viewer',
+      'org_member',
     );
     // Every new account owns a default org (ticket 150) and starts in it;
-    // move into the demo org, where the leaver is only a viewer.
+    // move into the demo org, where the leaver is only an org_member.
     const switched = await handleAuthRequest(
       ctx,
       new Request('http://127.0.0.1:6110/orgs/switch', {
@@ -777,7 +814,7 @@ describe('builtin auth server', () => {
 
     const deleteProtected = await handleAuthRequest(
       ctx,
-      new Request('http://127.0.0.1:6110/roles/admin', {
+      new Request('http://127.0.0.1:6110/roles/org_admin', {
         method: 'DELETE',
         headers: { cookie: adminCookie },
       }),
@@ -805,7 +842,10 @@ describe('builtin auth server', () => {
       new Request('http://127.0.0.1:6110/orgs/members/invite', {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie: viewerCookie },
-        body: JSON.stringify({ email: 'denied@example.com', role: 'viewer' }),
+        body: JSON.stringify({
+          email: 'denied@example.com',
+          role: 'org_member',
+        }),
       }),
     );
     expect(viewerInvite.status).toBe(403);
@@ -816,7 +856,7 @@ describe('builtin auth server', () => {
       new Request('http://127.0.0.1:6110/orgs/members/invite', {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie: adminCookie },
-        body: JSON.stringify({ email: inviteEmail, role: 'reviewer' }),
+        body: JSON.stringify({ email: inviteEmail, role: 'org_member' }),
       }),
     );
     expect(invited.status).toBe(200);
@@ -836,7 +876,7 @@ describe('builtin auth server', () => {
       new Request('http://127.0.0.1:6110/orgs/members/invite', {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie: adminCookie },
-        body: JSON.stringify({ email: revokeEmail, role: 'viewer' }),
+        body: JSON.stringify({ email: revokeEmail, role: 'org_member' }),
       }),
     );
     const invited2Body = (await invited2.json()) as { invite: { id: string } };
@@ -867,7 +907,7 @@ describe('builtin auth server', () => {
     expect(invitedSession.orgId).toBe(invitedBody.orgId);
     expect(
       invitedSession.orgs.find((o) => o.id === invitedBody.orgId)?.role,
-    ).toBe('reviewer');
+    ).toBe('org_member');
   });
 
   afterAll(async () => {

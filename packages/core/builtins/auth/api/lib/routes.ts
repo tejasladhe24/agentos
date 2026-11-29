@@ -6,7 +6,7 @@ import {
 } from '@agentos/core/api/secrets';
 import type { OrgAdminCapability } from '@agentos/core/config';
 
-import { DEMO_VIEWER, ORG_ROLE_MEMBER } from './constants';
+import { ORG_ROLE_MEMBER, SYSTEM_ADMIN_ROLE } from './constants';
 import type { AuthContext } from './create-auth';
 import {
   emailParts,
@@ -24,8 +24,13 @@ import {
   mergeSetCookie,
   readJsonBody,
 } from './http';
-import { isOperator } from './operator-store';
-import { isOrgAdminRole, ORG_ROLE_ORG_ADMIN } from './org-roles';
+import { isSystemAdmin } from './operator-store';
+import {
+  isCanonicalOrgMembershipRole,
+  isOrgAdminRole,
+  ORG_ROLE_ORG_ADMIN,
+  type OrgMembershipRole,
+} from './org-roles';
 import {
   createOrgJoinApproval,
   findPendingOrgJoinForUser,
@@ -56,7 +61,6 @@ import {
 } from './org-store';
 import { cacheGetAllowed, cacheSetAllowed } from './permission-cache';
 import {
-  assignUserRole,
   deleteRole,
   listRolePermissions,
   listRoles,
@@ -80,6 +84,12 @@ import {
   type OrgSsoProviderType,
 } from './sso-org-store';
 
+function parseAssignableOrgRole(raw: string): OrgMembershipRole | null {
+  const trimmed = raw.trim();
+  if (!isCanonicalOrgMembershipRole(trimmed)) return null;
+  return trimmed as OrgMembershipRole;
+}
+
 type AuthSession = NonNullable<
   Awaited<ReturnType<AuthContext['auth']['api']['getSession']>>
 >;
@@ -95,8 +105,8 @@ async function requireSession(ctx: AuthContext, request: Request) {
 }
 
 async function sessionPayload(ctx: AuthContext, session: AuthSession) {
-  const operator = await isOperator(ctx.db, session.user.id);
-  const orgs = operator
+  const systemAdmin = await isSystemAdmin(ctx.db, session.user.id);
+  const orgs = systemAdmin
     ? (await listAllOrganizations(ctx.db)).map((o) => ({
         id: o.id,
         name: o.name,
@@ -105,13 +115,13 @@ async function sessionPayload(ctx: AuthContext, session: AuthSession) {
     : await listOrgsForUser(ctx.db, session.user.id);
   const orgId = await resolveActiveOrgId(ctx.db, session.user.id);
   const roles = await listRolesForUser(ctx.db, session.user.id, orgId);
-  if (operator && !roles.includes('operator')) {
-    roles.push('operator');
+  if (systemAdmin && !roles.includes(SYSTEM_ADMIN_ROLE)) {
+    roles.push(SYSTEM_ADMIN_ROLE);
   }
 
   let joinCandidate: JoinCandidate | null = null;
-  // Membership list (not operator's all-orgs view) — join only when the user
-  // belongs to no org yet.
+  // Membership list (not system_admin's all-orgs view) — join only when the
+  // user belongs to no org yet.
   const memberships = await listOrgsForUser(ctx.db, session.user.id);
   if (memberships.length === 0) {
     joinCandidate = await resolveDomainJoinCandidate(ctx.db, session.user);
@@ -132,7 +142,9 @@ async function sessionPayload(ctx: AuthContext, session: AuthSession) {
     roles,
     orgId,
     orgs,
-    isOperator: operator,
+    isSystemAdmin: systemAdmin,
+    /** @deprecated Prefer `isSystemAdmin` (ticket 155). */
+    isOperator: systemAdmin,
     tenancy: ctx.tenancy,
     joinCandidate,
     pendingJoinRequest: pendingJoin,
@@ -164,7 +176,7 @@ async function requireOrgCapability(
       response: json({ error: 'forbidden' }, { status: 403 }),
     };
   }
-  const operator = await isOperator(ctx.db, session.user.id);
+  const operator = await isSystemAdmin(ctx.db, session.user.id);
   const allowed = await canOrgAdmin({
     db: ctx.db,
     userId: session.user.id,
@@ -311,7 +323,7 @@ export async function handleListOrgs(
   if (!session) {
     return json({ error: 'unauthenticated' }, { status: 401 });
   }
-  const operator = await isOperator(ctx.db, session.user.id);
+  const operator = await isSystemAdmin(ctx.db, session.user.id);
   const orgs = operator
     ? (await listAllOrganizations(ctx.db)).map((o) => ({
         id: o.id,
@@ -320,10 +332,15 @@ export async function handleListOrgs(
       }))
     : await listOrgsForUser(ctx.db, session.user.id);
   const orgId = await resolveActiveOrgId(ctx.db, session.user.id);
-  return json({ orgs, orgId, isOperator: operator });
+  return json({
+    orgs,
+    orgId,
+    isSystemAdmin: operator,
+    isOperator: operator,
+  });
 }
 
-const PROTECTED_ROLES = new Set(['admin', 'org_admin', 'operator']);
+const PROTECTED_ROLES = new Set(['system_admin', 'org_admin', 'org_member']);
 
 async function requireAuthenticatedOrg(
   ctx: AuthContext,
@@ -357,7 +374,7 @@ export async function handleCreateOrg(
   if (!session) {
     return json({ error: 'unauthenticated' }, { status: 401 });
   }
-  const operator = await isOperator(ctx.db, session.user.id);
+  const operator = await isSystemAdmin(ctx.db, session.user.id);
   if (ctx.tenancy.orgs === 'single') {
     const count = await countOrganizations(ctx.db);
     if (count >= 1) {
@@ -428,7 +445,7 @@ export async function handleUpdateOrg(
   if (!targetOrgId) {
     return json({ error: 'orgId required' }, { status: 400 });
   }
-  const operator = await isOperator(ctx.db, session.user.id);
+  const operator = await isSystemAdmin(ctx.db, session.user.id);
   const allowed = await canOrgAdmin({
     db: ctx.db,
     userId: session.user.id,
@@ -474,7 +491,7 @@ export async function handleDeleteOrg(
   if (!targetOrgId) {
     return json({ error: 'orgId required' }, { status: 400 });
   }
-  const operator = await isOperator(ctx.db, session.user.id);
+  const operator = await isSystemAdmin(ctx.db, session.user.id);
   const allowed = await canOrgAdmin({
     db: ctx.db,
     userId: session.user.id,
@@ -511,7 +528,7 @@ export async function handleSwitchOrg(
   if (!session) {
     return json({ error: 'unauthenticated' }, { status: 401 });
   }
-  const operator = await isOperator(ctx.db, session.user.id);
+  const operator = await isSystemAdmin(ctx.db, session.user.id);
   if (!ctx.tenancy.orgSwitching && !operator) {
     return json({ error: 'org switching disabled' }, { status: 403 });
   }
@@ -565,7 +582,7 @@ export async function handleSignIn(
       const policy = await getOrgSsoPolicy(ctx.db, mapped.orgId);
       if (policy.ssoRequired) {
         const user = await findUserByEmail(ctx.db, email);
-        const operator = user ? await isOperator(ctx.db, user.id) : false;
+        const operator = user ? await isSystemAdmin(ctx.db, user.id) : false;
         if (!operator) {
           return json(
             {
@@ -681,7 +698,6 @@ export async function handleSignUp(
       );
     }
 
-    await assignUserRole(ctx.db, session.user.id, DEMO_VIEWER.role);
     await provisionUserOrg(ctx.db, session.user);
 
     return json(await sessionPayload(ctx, session), {
@@ -754,7 +770,6 @@ export async function handleVerifyEmail(
     headers: headersWithAuthCookies(request, response),
   });
   if (session) {
-    await assignUserRole(ctx.db, session.user.id, DEMO_VIEWER.role);
     await provisionUserOrg(ctx.db, session.user);
   }
   return response;
@@ -1016,10 +1031,17 @@ export async function handleInviteOrgMember(
   const body = await readJsonBody(request);
   const email =
     typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-  const role =
+  const rawRole =
     typeof body?.role === 'string' && body.role.trim()
       ? body.role.trim()
       : ORG_ROLE_MEMBER;
+  const role = parseAssignableOrgRole(rawRole);
+  if (!role) {
+    return json(
+      { error: 'role must be org_admin or org_member' },
+      { status: 400 },
+    );
+  }
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json({ error: 'valid email required' }, { status: 400 });
   }
@@ -1147,9 +1169,16 @@ export async function handleAssignOrgMemberRole(
   if (!gate.ok) return gate.response;
   const body = await readJsonBody(request);
   const userId = typeof body?.userId === 'string' ? body.userId.trim() : '';
-  const role = typeof body?.role === 'string' ? body.role.trim() : '';
-  if (!userId || !role) {
+  const rawRole = typeof body?.role === 'string' ? body.role.trim() : '';
+  if (!userId || !rawRole) {
     return json({ error: 'userId and role required' }, { status: 400 });
+  }
+  const role = parseAssignableOrgRole(rawRole);
+  if (!role) {
+    return json(
+      { error: 'role must be org_admin or org_member' },
+      { status: 400 },
+    );
   }
   const updated = await setOrgMemberRole(ctx.db, gate.orgId, userId, role);
   if (!updated) {
@@ -1494,10 +1523,17 @@ export async function handleCreateOrgSsoConnection(
   const domain = normalizedDomainFrom({
     domain: typeof body?.domain === 'string' ? body.domain : '',
   });
-  const defaultRole =
+  const rawDefaultRole =
     typeof body?.defaultRole === 'string' && body.defaultRole.trim()
       ? body.defaultRole.trim()
       : ORG_ROLE_MEMBER;
+  const defaultRole = parseAssignableOrgRole(rawDefaultRole);
+  if (!defaultRole) {
+    return json(
+      { error: 'defaultRole must be org_admin or org_member' },
+      { status: 400 },
+    );
+  }
   if (!providerType || !providerId || !name || !domain) {
     return json(
       { error: 'providerType, providerId, name, and domain required' },

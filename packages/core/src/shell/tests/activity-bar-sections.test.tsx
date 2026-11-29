@@ -232,16 +232,16 @@ describe('buildActivityBarSections', () => {
   });
 
   test('isAdminRoles and setSessionRoles guard admin views for non-admins', () => {
-    expect(isAdminRoles(['admin'])).toBe(true);
+    expect(isAdminRoles(['system_admin'])).toBe(true);
     expect(isAdminRoles(['org_admin'])).toBe(true);
+    expect(isAdminRoles(['org_member'])).toBe(false);
     expect(isAdminRoles(['viewer'])).toBe(false);
-    expect(isAdminRoles(['reviewer'])).toBe(false);
     expect(isAdminRoles(null)).toBe(true);
 
     useShellStore.setState({
       activeView: 'secrets',
     });
-    useShellStore.getState().setSessionRoles(['viewer']);
+    useShellStore.getState().setSessionRoles(['org_member']);
     expect(useShellStore.getState().activeView).toBe('home');
     useShellStore.getState().setSessionRoles(null);
   });

@@ -28,7 +28,9 @@ export type AuthSession = {
   /** Active organization id, or null when the user has no memberships. */
   orgId: string | null;
   orgs: AuthOrgMembership[];
-  /** Deployment-wide operator (ticket 121). */
+  /** Deployment-wide system admin (ticket 155). */
+  isSystemAdmin?: boolean;
+  /** @deprecated Prefer `isSystemAdmin` (ticket 155). */
   isOperator?: boolean;
   tenancy?: {
     orgs: 'single' | 'multi';
@@ -222,20 +224,32 @@ export function requirePermissions(...permissions: string[]): Middleware {
   };
 }
 
+function sessionIsSystemAdmin(session: AuthSession): boolean {
+  return (
+    session.isSystemAdmin === true ||
+    session.isOperator === true ||
+    session.roles.includes('system_admin') ||
+    session.roles.includes('operator')
+  );
+}
+
 /**
- * Require the deployment-wide `operator` role (ticket 121).
- * Uses `session.isOperator` when present, else `roles` includes `operator`.
+ * Require the deployment-wide `system_admin` role (ticket 155).
+ * Accepts legacy `operator` / `isOperator` during migration.
  */
-export const requireOperator: Middleware = async (c, next) => {
+export const requireSystemAdmin: Middleware = async (c, next) => {
   const base = resolveAuthApiBase();
   const sessionOrErr = await ensureSession(c, base);
   if (sessionOrErr instanceof Response) {
     return sessionOrErr;
   }
-  const isOp =
-    sessionOrErr.isOperator === true || sessionOrErr.roles.includes('operator');
-  if (!isOp) {
+  if (!sessionIsSystemAdmin(sessionOrErr)) {
     return forbidden(c);
   }
   return next();
 };
+
+/**
+ * @deprecated Use `requireSystemAdmin` (ticket 155). Same semantics.
+ */
+export const requireOperator = requireSystemAdmin;

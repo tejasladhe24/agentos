@@ -93,7 +93,7 @@ export function AccountOrganizationSettingsSection(props: Props) {
         members={props.members}
         invites={props.invites}
         currentUserId={props.session.user?.id ?? ''}
-        availableRoles={props.availableRoles.map((r) => r.role)}
+        availableRoles={['org_admin', 'org_member']}
         isAdmin={props.isAdmin}
         busy={props.busy}
         onInviteMember={props.onInviteMember}

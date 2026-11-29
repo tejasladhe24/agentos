@@ -450,7 +450,7 @@ export async function resolveActiveOrgId(
 /**
  * Ensure a named demo org exists and the user is a member.
  * `memberRole` defaults to org_admin when creating the org; when joining an
- * existing org, pass an explicit role (e.g. `viewer`) so demos stay accurate.
+ * existing org, pass an explicit role (e.g. `org_member`) so demos stay accurate.
  */
 export async function ensureDemoOrgMembership(
   db: AuthDb,

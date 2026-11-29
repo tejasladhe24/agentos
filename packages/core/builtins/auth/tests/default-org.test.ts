@@ -327,7 +327,7 @@ describe('org on sign-up (ticket 150)', () => {
     const cookie = await signIn('sam@example.com').then(cookieHeaderFrom);
     const res = await post(
       '/orgs/members/invite',
-      { email: 'teammate@example.com', role: 'viewer' },
+      { email: 'teammate@example.com', role: 'org_member' },
       cookie,
     );
     expect(res.status).toBe(200);
@@ -343,7 +343,7 @@ describe('org on sign-up (ticket 150)', () => {
     const invitee = 'newhire@gmail.com';
     const inviteRes = await post(
       '/orgs/members/invite',
-      { email: invitee, role: 'reviewer' },
+      { email: invitee, role: 'org_member' },
       admin,
     );
     expect(inviteRes.status).toBe(200);
@@ -370,14 +370,14 @@ describe('org on sign-up (ticket 150)', () => {
     expect(preview.status).toBe(200);
     expect(await preview.json()).toEqual({
       email: invitee,
-      role: 'reviewer',
+      role: 'org_member',
       orgName: adminOrg.name,
     });
 
     const cookie = await signUpAndVerify({ email: invitee, name: 'New Hire' });
     const session = await sessionOf(cookie);
     expect(session.orgs).toEqual([
-      { id: adminOrg.id, name: adminOrg.name, role: 'reviewer' },
+      { id: adminOrg.id, name: adminOrg.name, role: 'org_member' },
     ]);
     expect(session.orgId).toBe(adminOrg.id);
 
@@ -403,7 +403,7 @@ describe('org on sign-up (ticket 150)', () => {
     try {
       const res = await post(
         '/orgs/members/invite',
-        { email: 'nomail@gmail.com', role: 'viewer' },
+        { email: 'nomail@gmail.com', role: 'org_member' },
         admin,
       );
       expect(res.status).toBe(200);
@@ -517,7 +517,7 @@ describe('org on sign-up (ticket 150)', () => {
       {
         id: first.orgs[0]!.id,
         name: 'Contoso',
-        role: 'member',
+        role: 'org_member',
       },
     ]);
   });

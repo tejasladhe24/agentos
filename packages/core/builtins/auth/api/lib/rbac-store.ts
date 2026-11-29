@@ -12,8 +12,15 @@ import {
   PERMISSION_ROLES_MANAGE,
   PERMISSION_SECRETS_READ,
   PERMISSION_SECRETS_WRITE,
+  PUBLIC_TOKEN_ROLE,
+  SYSTEM_ADMIN_ROLE,
 } from './constants';
-import { normalizeOrgRole } from './org-roles';
+import {
+  canonicalizeOrgMembershipRole,
+  ORG_ROLE_MEMBER,
+  ORG_ROLE_ORG_ADMIN,
+  normalizeOrgRole,
+} from './org-roles';
 
 export type AuthDialect = 'postgres';
 
@@ -42,64 +49,106 @@ export async function ensureRbacSchema(db: AuthDb): Promise<void> {
   `);
 }
 
+/**
+ * Migrate legacy TrustDesk-shaped roles → fixed three-role model (ticket 155).
+ * Idempotent: safe to run on every boot.
+ */
+export async function migrateLegacyRoles(db: AuthDb): Promise<void> {
+  // Global: operator / admin → system_admin
+  await db.client.query(
+    `INSERT INTO user_roles (user_id, role)
+     SELECT DISTINCT user_id, $1
+     FROM user_roles
+     WHERE role = ANY($2::text[])
+     ON CONFLICT DO NOTHING`,
+    [SYSTEM_ADMIN_ROLE, ['operator', 'admin']],
+  );
+  await db.client.query(`DELETE FROM user_roles WHERE role = ANY($1::text[])`, [
+    ['operator', 'admin'],
+  ]);
+
+  // Org membership: owner/admin → org_admin; member/viewer/reviewer/sales → org_member
+  await db.client.query(
+    `UPDATE org_members SET role = $1
+     WHERE role = ANY($2::text[])`,
+    [ORG_ROLE_ORG_ADMIN, ['owner', 'admin']],
+  );
+  await db.client.query(
+    `UPDATE org_members SET role = $1
+     WHERE role = ANY($2::text[])`,
+    [ORG_ROLE_MEMBER, ['member', 'viewer', 'reviewer', 'sales']],
+  );
+
+  // Invites use the same membership role strings
+  await db.client.query(
+    `UPDATE org_invites SET role = $1
+     WHERE role = ANY($2::text[])`,
+    [ORG_ROLE_ORG_ADMIN, ['owner', 'admin']],
+  );
+  await db.client.query(
+    `UPDATE org_invites SET role = $1
+     WHERE role = ANY($2::text[])`,
+    [ORG_ROLE_MEMBER, ['member', 'viewer', 'reviewer', 'sales']],
+  );
+
+  // SSO default_role columns
+  await db.client.query(
+    `UPDATE org_sso_connections SET default_role = $1
+     WHERE default_role = ANY($2::text[])`,
+    [ORG_ROLE_ORG_ADMIN, ['owner', 'admin']],
+  );
+  await db.client.query(
+    `UPDATE org_sso_connections SET default_role = $1
+     WHERE default_role = ANY($2::text[])`,
+    [ORG_ROLE_MEMBER, ['member', 'viewer', 'reviewer', 'sales']],
+  );
+
+  // Drop legacy portfolio / alias role_permissions rows (seeds re-add fixed ones)
+  await db.client.query(
+    `DELETE FROM role_permissions
+     WHERE role = ANY($1::text[])`,
+    [['operator', 'admin', 'member', 'viewer', 'reviewer', 'sales', 'owner']],
+  );
+}
+
+const ADMIN_PERMISSIONS = [
+  PERMISSION_ALL,
+  PERMISSION_ADMIN_ONLY,
+  PERMISSION_ROLES_MANAGE,
+  PERMISSION_SECRETS_READ,
+  PERMISSION_SECRETS_WRITE,
+  PERMISSION_FILES_READ,
+  PERMISSION_FILES_WRITE,
+  PERMISSION_AUDIT_READ,
+  PERMISSION_EMAIL_READ,
+  PERMISSION_EMAIL_SEND,
+  PERMISSION_INTEGRATIONS_MANAGE,
+] as const;
+
+const MEMBER_PERMISSIONS = [
+  'auth.session.read',
+  PERMISSION_FILES_READ,
+  PERMISSION_AUDIT_READ,
+  PERMISSION_EMAIL_READ,
+  PERMISSION_EMAIL_SEND,
+] as const;
+
 /** Seed default role → permission rows (idempotent). */
 export async function seedRolePermissions(db: AuthDb): Promise<void> {
-  const rows: Array<[string, string]> = [
-    ['admin', PERMISSION_ALL],
-    ['admin', PERMISSION_ADMIN_ONLY],
-    ['admin', PERMISSION_ROLES_MANAGE],
-    ['admin', PERMISSION_SECRETS_READ],
-    ['admin', PERMISSION_SECRETS_WRITE],
-    ['admin', PERMISSION_FILES_READ],
-    ['admin', PERMISSION_FILES_WRITE],
-    ['admin', PERMISSION_AUDIT_READ],
-    ['admin', PERMISSION_EMAIL_READ],
-    ['admin', PERMISSION_EMAIL_SEND],
-    ['admin', PERMISSION_INTEGRATIONS_MANAGE],
-    ['viewer', 'auth.session.read'],
-    ['viewer', PERMISSION_FILES_READ],
-    ['viewer', PERMISSION_AUDIT_READ],
-    ['viewer', PERMISSION_EMAIL_READ],
-    ['viewer', PERMISSION_EMAIL_SEND],
-    ['reviewer', 'auth.session.read'],
-    ['reviewer', PERMISSION_FILES_READ],
-    ['reviewer', PERMISSION_AUDIT_READ],
-    ['reviewer', PERMISSION_EMAIL_READ],
-    ['reviewer', PERMISSION_EMAIL_SEND],
-    ['sales', 'auth.session.read'],
-    ['sales', PERMISSION_FILES_READ],
-    ['sales', PERMISSION_AUDIT_READ],
-    ['sales', PERMISSION_EMAIL_READ],
-    ['sales', PERMISSION_EMAIL_SEND],
-    ['external_viewer', 'auth.session.read'],
-    ['org_admin', PERMISSION_ALL],
-    ['org_admin', PERMISSION_ADMIN_ONLY],
-    ['org_admin', PERMISSION_ROLES_MANAGE],
-    ['org_admin', PERMISSION_SECRETS_READ],
-    ['org_admin', PERMISSION_SECRETS_WRITE],
-    ['org_admin', PERMISSION_FILES_READ],
-    ['org_admin', PERMISSION_FILES_WRITE],
-    ['org_admin', PERMISSION_AUDIT_READ],
-    ['org_admin', PERMISSION_EMAIL_READ],
-    ['org_admin', PERMISSION_EMAIL_SEND],
-    ['org_admin', PERMISSION_INTEGRATIONS_MANAGE],
-    ['member', 'auth.session.read'],
-    ['member', PERMISSION_FILES_READ],
-    ['member', PERMISSION_AUDIT_READ],
-    ['member', PERMISSION_EMAIL_READ],
-    ['member', PERMISSION_EMAIL_SEND],
-    ['operator', PERMISSION_ALL],
-    ['operator', PERMISSION_ADMIN_ONLY],
-    ['operator', PERMISSION_ROLES_MANAGE],
-    ['operator', PERMISSION_SECRETS_READ],
-    ['operator', PERMISSION_SECRETS_WRITE],
-    ['operator', PERMISSION_FILES_READ],
-    ['operator', PERMISSION_FILES_WRITE],
-    ['operator', PERMISSION_AUDIT_READ],
-    ['operator', PERMISSION_EMAIL_READ],
-    ['operator', PERMISSION_EMAIL_SEND],
-    ['operator', PERMISSION_INTEGRATIONS_MANAGE],
-  ];
+  const rows: Array<[string, string]> = [];
+
+  for (const role of [SYSTEM_ADMIN_ROLE, ORG_ROLE_ORG_ADMIN]) {
+    for (const permission of ADMIN_PERMISSIONS) {
+      rows.push([role, permission]);
+    }
+  }
+
+  for (const permission of MEMBER_PERMISSIONS) {
+    rows.push([ORG_ROLE_MEMBER, permission]);
+  }
+
+  // Public-link token claim — not a membership role; keep grants for checks.
+  rows.push([PUBLIC_TOKEN_ROLE, 'auth.session.read']);
 
   for (const [role, permission] of rows) {
     await db.client.query(
@@ -131,7 +180,11 @@ export async function listGlobalRolesForUser(
     `SELECT role FROM user_roles WHERE user_id = $1`,
     [userId],
   );
-  return result.rows.map((r) => r.role);
+  return result.rows.map((r) => {
+    const role = r.role;
+    if (role === 'operator' || role === 'admin') return SYSTEM_ADMIN_ROLE;
+    return role;
+  });
 }
 
 /**
@@ -145,7 +198,7 @@ export async function listRolesForUser(
 ): Promise<string[]> {
   const global = await listGlobalRolesForUser(db, userId);
   if (!orgId) {
-    return global;
+    return [...new Set(global)];
   }
 
   const result = await db.client.query<{ role: string }>(
@@ -155,10 +208,11 @@ export async function listRolesForUser(
   const rawOrgRole = result.rows[0]?.role ?? null;
 
   if (!rawOrgRole) {
-    return global;
+    return [...new Set(global)];
   }
-  const orgRole = normalizeOrgRole(rawOrgRole);
-  return [...new Set([orgRole, ...global])];
+  const canonical =
+    canonicalizeOrgMembershipRole(rawOrgRole) ?? normalizeOrgRole(rawOrgRole);
+  return [...new Set([canonical, ...global])];
 }
 
 /** True when any of the user's roles grants `permission` or `*`. */

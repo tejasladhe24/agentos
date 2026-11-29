@@ -21,9 +21,9 @@ from agentos.auth import (
 SESSION = {
     "user": {"id": "u1", "email": "a@b.c", "name": "A"},
     "session": {"id": "s1", "expiresAt": "2099-01-01T00:00:00Z"},
-    "roles": ["admin"],
+    "roles": ["org_admin"],
     "orgId": "org_1",
-    "orgs": [{"id": "org_1", "name": "Acme", "role": "admin"}],
+    "orgs": [{"id": "org_1", "name": "Acme", "role": "org_admin"}],
 }
 
 
@@ -79,7 +79,7 @@ def _app_with_roles() -> FastAPI:
 
     @app.get("/admin")
     async def admin(
-        session: AuthSession = Depends(require_roles("admin")),
+        session: AuthSession = Depends(require_roles("org_admin")),
     ) -> dict:
         return {"ok": True, "roles": session.roles}
 
@@ -90,7 +90,7 @@ def _app_with_roles() -> FastAPI:
 @respx.mock
 async def test_require_roles_forbidden(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENT_OS_AUTH_API_BASE", "http://auth.test")
-    session = {**SESSION, "roles": ["viewer"]}
+    session = {**SESSION, "roles": ["org_member"]}
     respx.get("http://auth.test/session").mock(
         return_value=httpx.Response(200, json=session),
     )
@@ -193,7 +193,12 @@ def _app_with_operator() -> FastAPI:
 @respx.mock
 async def test_require_operator_ok(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENT_OS_AUTH_API_BASE", "http://auth.test")
-    session = {**SESSION, "roles": ["operator"], "isOperator": True}
+    session = {
+        **SESSION,
+        "roles": ["system_admin"],
+        "isSystemAdmin": True,
+        "isOperator": True,
+    }
     respx.get("http://auth.test/session").mock(
         return_value=httpx.Response(200, json=session),
     )
@@ -207,7 +212,12 @@ async def test_require_operator_ok(monkeypatch: pytest.MonkeyPatch) -> None:
 @respx.mock
 async def test_require_operator_forbidden(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENT_OS_AUTH_API_BASE", "http://auth.test")
-    session = {**SESSION, "roles": ["viewer"], "isOperator": False}
+    session = {
+        **SESSION,
+        "roles": ["org_member"],
+        "isSystemAdmin": False,
+        "isOperator": False,
+    }
     respx.get("http://auth.test/session").mock(
         return_value=httpx.Response(200, json=session),
     )
