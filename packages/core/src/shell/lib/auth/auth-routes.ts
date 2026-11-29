@@ -177,6 +177,16 @@ export function readNextParam(search: string): string | null {
   return next;
 }
 
+/** Why a verification link did not sign the user in (`/login?verify=…`). */
+export type VerifyLinkOutcome = 'already' | 'expired' | 'invalid';
+
+export function readVerifyParam(search: string): VerifyLinkOutcome | null {
+  const value = new URLSearchParams(search).get('verify');
+  return value === 'already' || value === 'expired' || value === 'invalid'
+    ? value
+    : null;
+}
+
 export function readResetToken(search: string): string | null {
   const params = new URLSearchParams(search);
   const token = params.get('token');

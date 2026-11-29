@@ -154,6 +154,9 @@ export function createExtApiProxyHandler(
       upstreamRes = await fetchImpl(targetUrl, {
         method,
         headers,
+        // Pass upstream 3xx to the browser. Following them here would return the
+        // redirect target's body and drop Set-Cookie (e.g. email verification links).
+        redirect: 'manual',
         body:
           body && body.byteLength > 0 && method !== 'GET' && method !== 'HEAD'
             ? body

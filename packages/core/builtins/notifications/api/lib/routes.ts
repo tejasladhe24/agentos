@@ -223,20 +223,23 @@ export async function handleNotify(
       : (request.headers.get('x-agentos-org-id')?.trim() ?? undefined);
   let sessionUserId: string | undefined;
 
-  // Session path: bind email/SMS sends to active org + email.send.
+  // Email/SMS reach real recipients, so they fail closed: a session (bound to
+  // the active org + email.send) or a trusted peer's org header is required.
+  // Without this the route would relay mail for anyone who can reach it.
   if (channel === 'email' || channel === 'sms') {
     const org = await ensureOrg(deps, request);
-    if (org.ok) {
-      const denied = await ensurePermission(
-        deps,
-        request,
-        org,
-        PERMISSION_EMAIL_SEND,
-      );
-      if (denied) return denied;
-      orgId = org.orgId;
-      sessionUserId = org.userId;
+    if (!org.ok) {
+      return json({ error: org.error }, { status: org.status });
     }
+    const denied = await ensurePermission(
+      deps,
+      request,
+      org,
+      PERMISSION_EMAIL_SEND,
+    );
+    if (denied) return denied;
+    orgId = org.orgId;
+    sessionUserId = org.userId;
   }
 
   const rendered = renderNotificationContent({

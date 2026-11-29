@@ -6,6 +6,7 @@ import {
   PERMISSION_ADMIN_ONLY,
 } from '@agentos/core/builtins/auth/api/lib/constants';
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
+import type { AuthEmailMessage } from '@agentos/core/builtins/auth/api/lib/email-verification';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import { ensureDemoOrgMembership } from '@agentos/core/builtins/auth/api/lib/org-store';
 import {
@@ -21,16 +22,55 @@ function cookieHeaderFrom(response: Response): string {
   return cookies.map((c) => c.split(';')[0]).join('; ');
 }
 
+type TestAuth = Awaited<ReturnType<typeof createAuth>>;
+
+/**
+ * Sign-up now needs the verification link first. Sign up, follow the link
+ * from the captured email, and return the signed-in cookie.
+ */
+async function signUpAndVerify(
+  c: TestAuth,
+  sent: AuthEmailMessage[],
+  input: { email: string; name: string },
+): Promise<string> {
+  const signUp = await handleAuthRequest(
+    c,
+    new Request('http://127.0.0.1:6110/sign-up', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...input, password: 'password123' }),
+    }),
+  );
+  expect(signUp.status).toBe(200);
+
+  const mail = [...sent].reverse().find((m) => m.to === input.email);
+  const link = mail?.body.match(/https?:\/\/\S+/)?.[0];
+  expect(link).toBeTruthy();
+  const verify = await handleAuthRequest(
+    c,
+    new Request(`http://127.0.0.1:6110/verify-email${new URL(link!).search}`),
+  );
+  expect(verify.status).toBe(302);
+  const cookie = cookieHeaderFrom(verify);
+  expect(cookie.length).toBeGreaterThan(0);
+  return cookie;
+}
+
 describe('builtin auth server', () => {
   let testDb: TestDatabase;
-  let ctx: Awaited<ReturnType<typeof createAuth>>;
+  const sentEmails: AuthEmailMessage[] = [];
+  let ctx: TestAuth;
 
   test('boots with seeded demo users', async () => {
     testDb = await createTestDatabase('auth_server');
     ctx = await createAuth({
       databaseUrl: testDb.url,
       baseURL: 'http://127.0.0.1:6110',
+      appOrigin: 'http://localhost:5173',
       secret: 'test-secret-at-least-32-characters-long!!',
+      sendEmail: async (message) => {
+        sentEmails.push(message);
+      },
     });
     expect(ctx.dialect).toBe('postgres');
     const health = await handleAuthRequest(
@@ -175,7 +215,7 @@ describe('builtin auth server', () => {
     expect(body.user.email).toBe(DEMO_ADMIN.email);
   });
 
-  test('sign-up creates session with viewer role', async () => {
+  test('sign-up waits for verification; the verified account gets the viewer role', async () => {
     const email = `newbie-${Date.now()}@example.com`;
     const signUp = await handleAuthRequest(
       ctx,
@@ -190,31 +230,31 @@ describe('builtin auth server', () => {
       }),
     );
     expect(signUp.status).toBe(200);
-    const body = (await signUp.json()) as {
+    expect(await signUp.json()).toEqual({ verificationRequired: true, email });
+    expect(cookieHeaderFrom(signUp)).toBe('');
+
+    const cookie = await signUpAndVerify(ctx, sentEmails, {
+      email,
+      name: 'Newbie',
+    });
+    const session = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/session', { headers: { cookie } }),
+    );
+    const body = (await session.json()) as {
       user: { email: string };
       roles: string[];
     };
     expect(body.user.email).toBe(email);
     expect(body.roles).toContain('viewer');
-    expect(cookieHeaderFrom(signUp).length).toBeGreaterThan(0);
   });
 
   test('update-profile changes display name on session', async () => {
     const email = `profile-${Date.now()}@example.com`;
-    const signUp = await handleAuthRequest(
-      ctx,
-      new Request('http://127.0.0.1:6110/sign-up', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password: 'password123',
-          name: 'Before Name',
-        }),
-      }),
-    );
-    expect(signUp.status).toBe(200);
-    const cookie = cookieHeaderFrom(signUp);
+    const cookie = await signUpAndVerify(ctx, sentEmails, {
+      email,
+      name: 'Before Name',
+    });
 
     const update = await handleAuthRequest(
       ctx,
@@ -242,20 +282,10 @@ describe('builtin auth server', () => {
 
   test('change-password rejects wrong current; accepts correct then signs in', async () => {
     const email = `pwchange-${Date.now()}@example.com`;
-    const signUp = await handleAuthRequest(
-      ctx,
-      new Request('http://127.0.0.1:6110/sign-up', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password: 'password123',
-          name: 'Pw User',
-        }),
-      }),
-    );
-    expect(signUp.status).toBe(200);
-    const cookie = cookieHeaderFrom(signUp);
+    const cookie = await signUpAndVerify(ctx, sentEmails, {
+      email,
+      name: 'Pw User',
+    });
 
     const wrong = await handleAuthRequest(
       ctx,
@@ -489,6 +519,7 @@ describe('builtin auth server', () => {
   test('forgot-password + reset-password round-trip', async () => {
     let capturedToken: string | null = null;
     const resetDb = await createTestDatabase('auth_reset');
+    const resetSent: AuthEmailMessage[] = [];
     const resetCtx = await createAuth({
       databaseUrl: resetDb.url,
       baseURL: 'http://127.0.0.1:6110',
@@ -498,23 +529,17 @@ describe('builtin auth server', () => {
       sendResetPassword: async ({ token }) => {
         capturedToken = token;
       },
+      sendEmail: async (message) => {
+        resetSent.push(message);
+      },
     });
 
     try {
       const email = `reset-${Date.now()}@example.com`;
-      const signUp = await handleAuthRequest(
-        resetCtx,
-        new Request('http://127.0.0.1:6110/sign-up', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            email,
-            password: 'password123',
-            name: 'Reset User',
-          }),
-        }),
-      );
-      expect(signUp.status).toBe(200);
+      await signUpAndVerify(resetCtx, resetSent, {
+        email,
+        name: 'Reset User',
+      });
 
       const forgot = await handleAuthRequest(
         resetCtx,
@@ -563,21 +588,17 @@ describe('builtin auth server', () => {
 
   test('remove member: admin only, purges via hook, membership gone', async () => {
     const email = `leaver-${Date.now()}@example.com`;
-    const signUp = await handleAuthRequest(
+    const leaverCookie = await signUpAndVerify(ctx, sentEmails, {
+      email,
+      name: 'Leaver',
+    });
+    const leaverSession = await handleAuthRequest(
       ctx,
-      new Request('http://127.0.0.1:6110/sign-up', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          password: 'password123',
-          name: 'Leaver',
-        }),
+      new Request('http://127.0.0.1:6110/session', {
+        headers: { cookie: leaverCookie },
       }),
     );
-    expect(signUp.status).toBe(200);
-    const leaver = (await signUp.json()) as { user: { id: string } };
-    const leaverCookie = cookieHeaderFrom(signUp);
+    const leaver = (await leaverSession.json()) as { user: { id: string } };
     const demoOrgId = await ensureDemoOrgMembership(
       ctx.db,
       leaver.user.id,
@@ -816,21 +837,18 @@ describe('builtin auth server', () => {
     );
     expect(revoked.status).toBe(200);
 
-    // Invited user signs up → automatically joins org with invited role
-    const invitedSignUp = await handleAuthRequest(
+    // Invited user signs up and verifies → automatically joins org with invited role
+    const invitedCookie = await signUpAndVerify(ctx, sentEmails, {
+      email: inviteEmail,
+      name: 'Invited User',
+    });
+    const invitedSessionRes = await handleAuthRequest(
       ctx,
-      new Request('http://127.0.0.1:6110/sign-up', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          email: inviteEmail,
-          password: 'password123',
-          name: 'Invited User',
-        }),
+      new Request('http://127.0.0.1:6110/session', {
+        headers: { cookie: invitedCookie },
       }),
     );
-    expect(invitedSignUp.status).toBe(200);
-    const invitedSession = (await invitedSignUp.json()) as {
+    const invitedSession = (await invitedSessionRes.json()) as {
       orgId: string | null;
       orgs: Array<{ id: string; role: string }>;
     };

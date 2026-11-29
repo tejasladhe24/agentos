@@ -33,4 +33,33 @@ describe('LoginPage', () => {
     expect(html).not.toContain('Forgot your password?');
     expect(html).not.toContain('Sign up');
   });
+
+  test.each([
+    ['already', 'Your email is verified'],
+    ['expired', 'has expired'],
+    ['invalid', 'invalid or was already used'],
+  ])('shows a notice for ?verify=%s', (verify, text) => {
+    const html = renderToStaticMarkup(
+      createElement(LoginPage, {
+        allowSignUp: true,
+        allowPasswordReset: true,
+        afterSignInPath: '/',
+        search: `?verify=${verify}`,
+      }),
+    );
+    expect(html).toContain(text);
+  });
+
+  test('shows no verification notice without ?verify', () => {
+    const html = renderToStaticMarkup(
+      createElement(LoginPage, {
+        allowSignUp: true,
+        allowPasswordReset: true,
+        afterSignInPath: '/',
+        search: '?verify=bogus',
+      }),
+    );
+    expect(html).not.toContain('verification link');
+    expect(html).not.toContain('Your email is verified');
+  });
 });

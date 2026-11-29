@@ -16,6 +16,15 @@ import {
   isAuthProduction,
   usesHttpsOrigin,
 } from './production';
+import {
+  backfillEmailVerification,
+  buildPasswordResetUrl,
+  buildVerificationUrl,
+  markEmailVerified,
+  renderPasswordResetEmail,
+  renderVerificationEmail,
+  type SendAuthEmail,
+} from './email-verification';
 import { ensureDemoOrgMembership, ensureOrgSchema } from './org-store';
 import {
   assignUserRole,
@@ -33,6 +42,10 @@ import {
 
 type BetterAuthSendResetPassword = NonNullable<
   NonNullable<BetterAuthOptions['emailAndPassword']>['sendResetPassword']
+>;
+
+type BetterAuthSendVerificationEmail = NonNullable<
+  NonNullable<BetterAuthOptions['emailVerification']>['sendVerificationEmail']
 >;
 
 export type CreateAuthOptions = {
@@ -55,8 +68,13 @@ export type CreateAuthOptions = {
    * @default http://localhost:5173
    */
   appOrigin?: string;
-  /** Override password-reset email sender (tests). Default logs the app URL. */
+  /** Override password-reset email sender (tests). Default uses `sendEmail`. */
   sendResetPassword?: BetterAuthSendResetPassword;
+  /**
+   * Delivers auth emails (verification and password reset). The server wires
+   * this to the notifications email provider. Default logs the message (dev).
+   */
+  sendEmail?: SendAuthEmail;
   /** Env bag for production / origin detection (defaults to `Bun.env`). */
   env?: Record<string, string | undefined>;
   /** Override SSO env (tests). Defaults to reading from `env`. */
@@ -117,6 +135,8 @@ async function seedDemoUser(
     }
   }
   if (userId) {
+    // Seed accounts are created through sign-up, so verify them up front.
+    await markEmailVerified(db, userId);
     await assignUserRole(db, userId, demo.role);
     // Admin seeds as org owner; viewer joins as viewer (not owner).
     const orgRole = demo.role === 'admin' ? 'owner' : demo.role;
@@ -172,6 +192,16 @@ export async function createAuth(
   });
   const ssoConfigured = (ssoPluginOptions.defaultSSO?.length ?? 0) > 0;
 
+  const sendEmail: SendAuthEmail =
+    options.sendEmail ??
+    (async (message) => {
+      console.info(
+        `[auth] Email to ${message.to} (${message.subject}):\n${message.body}`,
+      );
+    });
+
+  // Same sender as verification, so reset links go through the platform email
+  // provider too (they only used to be logged).
   const sendResetPassword: BetterAuthSendResetPassword = async (
     data,
     request,
@@ -180,8 +210,24 @@ export async function createAuth(
       await options.sendResetPassword(data, request);
       return;
     }
-    const resetUrl = `${appOrigin}/reset-password?token=${encodeURIComponent(data.token)}`;
-    console.info(`[auth] Password reset for ${data.user.email}: ${resetUrl}`);
+    const url = buildPasswordResetUrl(appOrigin, data.token);
+    await sendEmail(renderPasswordResetEmail({ to: data.user.email, url }));
+  };
+
+  /**
+   * True while demo users are created. They sign up through the normal API, so
+   * without this each boot would mail a verification link to the demo
+   * addresses (real mail when a provider is configured).
+   */
+  let seeding = false;
+
+  const sendVerificationEmail: BetterAuthSendVerificationEmail = async ({
+    user,
+    token,
+  }) => {
+    if (seeding) return;
+    const url = buildVerificationUrl(appOrigin, token);
+    await sendEmail(renderVerificationEmail({ to: user.email, url }));
   };
 
   const trustedOrigins = [
@@ -200,7 +246,14 @@ export async function createAuth(
     secret: resolvedSecret,
     emailAndPassword: {
       enabled: true,
+      requireEmailVerification: true,
       sendResetPassword,
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      // Clicking the link signs the browser in (see handleVerifyEmail).
+      autoSignInAfterVerification: true,
+      sendVerificationEmail,
     },
     trustedOrigins: [...new Set(trustedOrigins)],
     advanced: {
@@ -221,12 +274,19 @@ export async function createAuth(
   await ensureRbacSchema(db);
   await seedRolePermissions(db);
   await ensureOrgSchema(db);
+  // Before any sign-in: pre-existing accounts must not be locked out.
+  await backfillEmailVerification(db);
 
   const auth = betterAuth(betterAuthOptions) as Auth;
 
   if (shouldSeed) {
-    await seedDemoUser(auth, db, DEMO_ADMIN);
-    await seedDemoUser(auth, db, DEMO_VIEWER);
+    seeding = true;
+    try {
+      await seedDemoUser(auth, db, DEMO_ADMIN);
+      await seedDemoUser(auth, db, DEMO_VIEWER);
+    } finally {
+      seeding = false;
+    }
   }
 
   return {

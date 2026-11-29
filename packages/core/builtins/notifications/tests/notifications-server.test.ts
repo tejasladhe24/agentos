@@ -10,6 +10,9 @@ import { createNotifyStore } from '@agentos/core/builtins/notifications/api/lib/
 import { createProviders } from '@agentos/core/builtins/notifications/api/lib/providers/create-providers';
 import type { ChannelProvider } from '@agentos/core/builtins/notifications/api/lib/providers/types';
 
+/** Trusted-peer org context: email/SMS sends need one (session or this header). */
+const PEER = { 'x-agentos-org-id': 'org_peer' };
+
 function mockDb(
   fail = false,
   backing: NotificationEntry[] = [],
@@ -233,7 +236,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'email',
           to: 'a@example.com',
@@ -272,7 +275,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'email',
           to: 'client@example.com',
@@ -305,6 +308,7 @@ describe('builtin notifications server', () => {
       store,
       new Request(
         `http://127.0.0.1:6117/deliveries/${payload.notification.id}`,
+        { headers: PEER },
       ),
       providers,
     );
@@ -385,7 +389,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({ channel: 'email', message: 'hi' }),
       }),
       createProviders(),
@@ -399,7 +403,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'sms',
           to: '+15551234567',
@@ -491,7 +495,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'email',
           to: 'a@b.com',
@@ -532,7 +536,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'email',
           to: 'a@b.com',
@@ -569,7 +573,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'email',
           to: 'a@b.com',
@@ -605,7 +609,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'sms',
           to: '+15551234567',
@@ -632,7 +636,7 @@ describe('builtin notifications server', () => {
       store,
       new Request('http://127.0.0.1:6117/notify', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...PEER },
         body: JSON.stringify({
           channel: 'email',
           to: 'a@b.com',
@@ -644,5 +648,51 @@ describe('builtin notifications server', () => {
     const payload = (await res.json()) as { notification: NotificationEntry };
     expect(payload.notification.status).toBe('failed');
     expect(payload.notification.error).toBe('nope');
+  });
+
+  test.each([
+    ['email', { to: 'a@b.com', message: 'x' }],
+    ['sms', { to: '+15551234567', message: 'x' }],
+  ] as const)(
+    '%s with no session or org header is refused and never reaches a provider',
+    async (channel, fields) => {
+      const backing: NotificationEntry[] = [];
+      const store = createNotifyStore(mockDb(false, backing));
+      let sends = 0;
+      const counting: ChannelProvider = {
+        name: 'counting',
+        async send() {
+          sends += 1;
+          return { ok: true, provider: 'counting' };
+        },
+      };
+      const res = await handleNotificationsRequest(
+        store,
+        new Request('http://127.0.0.1:6117/notify', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          // A body orgId is not an identity; only a session or peer header is.
+          body: JSON.stringify({ channel, orgId: 'org_victim', ...fields }),
+        }),
+        { email: counting, sms: counting },
+      );
+      expect(res.status).toBe(401);
+      expect(sends).toBe(0);
+      expect(backing).toHaveLength(0);
+    },
+  );
+
+  test('in_app notify stays open without an org (toasts, no outbound delivery)', async () => {
+    const store = createNotifyStore(mockDb());
+    const res = await handleNotificationsRequest(
+      store,
+      new Request('http://127.0.0.1:6117/notify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message: 'hello' }),
+      }),
+      createProviders(),
+    );
+    expect(res.status).toBe(200);
   });
 });
