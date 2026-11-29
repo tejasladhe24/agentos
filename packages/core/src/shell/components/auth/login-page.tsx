@@ -15,12 +15,14 @@ import {
   toFieldErrors,
 } from '@agentos/core/client/lib/form-errors';
 import {
+  EmailNotVerifiedError,
   navigateApp,
   readNextParam,
   signInWithEmail,
 } from '@agentos/core/shell/lib';
 import { AuthFormCard, AuthFormPanel } from './auth-form-card';
 import { AuthPublicLayout } from './auth-public-layout';
+import { ResendVerificationButton } from './resend-verification-button';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
@@ -48,6 +50,8 @@ export function LoginPage({
   branding = { appName: 'AgentOS' },
 }: LoginPageProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Set when sign-in was refused because this address is not verified yet. */
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const form = useForm({
     defaultValues: {
@@ -59,11 +63,16 @@ export function LoginPage({
     },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
+      setUnverifiedEmail(null);
       try {
         await signInWithEmail(value.email.trim(), value.password);
         const next = readNextParam(search) ?? afterSignInPath;
         navigateApp(next);
       } catch (err) {
+        if (err instanceof EmailNotVerifiedError) {
+          setUnverifiedEmail(err.email);
+          return;
+        }
         setSubmitError(err instanceof Error ? err.message : 'Sign-in failed');
       }
     },
@@ -168,6 +177,15 @@ export function LoginPage({
                   );
                 }}
               </form.Field>
+              {unverifiedEmail ? (
+                <Field>
+                  <FieldDescription className="text-center">
+                    Verify your email address to sign in. Check{' '}
+                    {unverifiedEmail} for the verification link.
+                  </FieldDescription>
+                  <ResendVerificationButton email={unverifiedEmail} />
+                </Field>
+              ) : null}
               {submitError ? <FieldError>{submitError}</FieldError> : null}
               <form.Subscribe selector={(state) => state.isSubmitting}>
                 {(isSubmitting) => (

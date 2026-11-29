@@ -1,0 +1,229 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { DEMO_ADMIN } from '@agentos/core/builtins/auth/api/lib/constants';
+import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
+import {
+  type AuthEmailMessage,
+  backfillEmailVerification,
+  buildVerificationUrl,
+  renderVerificationEmail,
+} from '@agentos/core/builtins/auth/api/lib/email-verification';
+import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
+
+const BASE = 'http://127.0.0.1:6110';
+const APP = 'http://localhost:5173';
+
+function cookieHeaderFrom(response: Response): string {
+  const cookies =
+    typeof response.headers.getSetCookie === 'function'
+      ? response.headers.getSetCookie()
+      : [];
+  return cookies.map((c) => c.split(';')[0]).join('; ');
+}
+
+/** Pull the token out of the most recent verification mail sent to `email`. */
+function verificationUrlFor(sent: AuthEmailMessage[], email: string): URL {
+  const message = [...sent].reverse().find((m) => m.to === email);
+  if (!message) throw new Error(`no verification email for ${email}`);
+  const match = message.body.match(/https?:\/\/\S+/);
+  if (!match) throw new Error('verification email has no link');
+  return new URL(match[0]);
+}
+
+describe('email verification (email/password sign-up)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-verify-'));
+  const sent: AuthEmailMessage[] = [];
+  let ctx: Awaited<ReturnType<typeof createAuth>>;
+
+  const post = (path: string, body: unknown) =>
+    handleAuthRequest(
+      ctx,
+      new Request(`${BASE}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  const get = (path: string) =>
+    handleAuthRequest(ctx, new Request(`${BASE}${path}`));
+
+  beforeAll(async () => {
+    ctx = await createAuth({
+      databasePath: join(dir, 'auth.sqlite'),
+      baseURL: BASE,
+      appOrigin: APP,
+      secret: 'test-secret-at-least-32-characters-long!!',
+      sendEmail: async (message) => {
+        sent.push(message);
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await ctx.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('sign-up creates an unverified account, mails one link, and returns no session', async () => {
+    const email = `verify-${Date.now()}@example.com`;
+    const res = await post('/sign-up', {
+      email,
+      password: 'password123',
+      name: 'Verify Me',
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ verificationRequired: true, email });
+    expect(cookieHeaderFrom(res)).toBe('');
+
+    const mails = sent.filter((m) => m.to === email);
+    expect(mails).toHaveLength(1);
+    const url = verificationUrlFor(sent, email);
+    expect(url.origin).toBe(APP);
+    expect(url.pathname).toBe('/api/ext/auth/verify-email');
+    expect(url.searchParams.get('token')).toBeTruthy();
+    expect(url.searchParams.get('callbackURL')).toBe(`${APP}/`);
+  });
+
+  test('sign-in is refused with EMAIL_NOT_VERIFIED until the link is used', async () => {
+    const email = `blocked-${Date.now()}@example.com`;
+    await post('/sign-up', { email, password: 'password123', name: 'Blocked' });
+
+    const res = await post('/sign-in', { email, password: 'password123' });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: 'email not verified',
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+    expect(cookieHeaderFrom(res)).toBe('');
+  });
+
+  test('following the verification link verifies the account and signs the browser in', async () => {
+    const email = `link-${Date.now()}@example.com`;
+    await post('/sign-up', { email, password: 'password123', name: 'Link' });
+
+    const url = verificationUrlFor(sent, email);
+    const verify = await get(`/verify-email${url.search}`);
+
+    expect(verify.status).toBe(302);
+    expect(verify.headers.get('location')).toBe(`${APP}/`);
+    expect(cookieHeaderFrom(verify).length).toBeGreaterThan(0);
+
+    const signIn = await post('/sign-in', { email, password: 'password123' });
+    expect(signIn.status).toBe(200);
+    const body = (await signIn.json()) as { user: { email: string } };
+    expect(body.user.email).toBe(email);
+  });
+
+  test('an invalid or reused token leaves the account unverified', async () => {
+    const email = `bad-token-${Date.now()}@example.com`;
+    await post('/sign-up', { email, password: 'password123', name: 'Bad' });
+
+    const bogus = await get(
+      `/verify-email?token=not-a-real-token&callbackURL=${encodeURIComponent(`${APP}/`)}`,
+    );
+    expect(bogus.status).toBe(302);
+    expect(bogus.headers.get('location')).toContain('error=');
+    expect(cookieHeaderFrom(bogus)).toBe('');
+
+    const signIn = await post('/sign-in', { email, password: 'password123' });
+    expect(signIn.status).toBe(403);
+  });
+
+  test('resend mails unverified accounts and stays silent for unknown addresses', async () => {
+    const email = `resend-${Date.now()}@example.com`;
+    await post('/sign-up', { email, password: 'password123', name: 'Resend' });
+    const before = sent.filter((m) => m.to === email).length;
+
+    const known = await post('/send-verification-email', { email });
+    expect(known.status).toBe(200);
+    expect(await known.json()).toEqual({ ok: true });
+    expect(sent.filter((m) => m.to === email).length).toBe(before + 1);
+
+    const unknown = `nobody-${Date.now()}@example.com`;
+    const missing = await post('/send-verification-email', { email: unknown });
+    expect(missing.status).toBe(200);
+    expect(await missing.json()).toEqual({ ok: true });
+    expect(sent.some((m) => m.to === unknown)).toBe(false);
+  });
+
+  test('resend requires an email', async () => {
+    const res = await post('/send-verification-email', {});
+    expect(res.status).toBe(400);
+  });
+
+  test('seeded demo accounts are verified and can sign in', async () => {
+    const res = await post('/sign-in', {
+      email: DEMO_ADMIN.email,
+      password: DEMO_ADMIN.password,
+    });
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('verification link and email helpers', () => {
+  test('buildVerificationUrl routes through the Shell origin and strips trailing slashes', () => {
+    const url = new URL(
+      buildVerificationUrl('https://app.example.com//', 'abc'),
+    );
+    expect(url.origin).toBe('https://app.example.com');
+    expect(url.pathname).toBe('/api/ext/auth/verify-email');
+    expect(url.searchParams.get('token')).toBe('abc');
+    expect(url.searchParams.get('callbackURL')).toBe(
+      'https://app.example.com/',
+    );
+  });
+
+  test('renderVerificationEmail puts the link in the body', () => {
+    const message = renderVerificationEmail({
+      to: 'a@example.com',
+      url: 'https://app.example.com/verify',
+      appName: 'Acme',
+    });
+    expect(message.to).toBe('a@example.com');
+    expect(message.subject).toContain('Acme');
+    expect(message.body).toContain('https://app.example.com/verify');
+  });
+});
+
+describe('email verification backfill', () => {
+  test('marks pre-existing accounts verified once; later unverified accounts stay unverified', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-backfill-'));
+    const client = new Database(join(dir, 'auth.sqlite'));
+    client.exec(`
+      CREATE TABLE user (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL,
+        emailVerified INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT INTO user (id, email, emailVerified) VALUES
+        ('u1', 'old-1@example.com', 0),
+        ('u2', 'old-2@example.com', 0);
+    `);
+    const db = { dialect: 'sqlite' as const, client };
+
+    expect(await backfillEmailVerification(db)).toBe(true);
+    const verified = client
+      .prepare(`SELECT COUNT(*) AS n FROM user WHERE emailVerified = 1`)
+      .get() as { n: number };
+    expect(verified.n).toBe(2);
+
+    client
+      .prepare(`INSERT INTO user (id, email, emailVerified) VALUES (?, ?, 0)`)
+      .run('u3', 'new@example.com');
+
+    expect(await backfillEmailVerification(db)).toBe(false);
+    const stillNew = client
+      .prepare(`SELECT emailVerified FROM user WHERE id = 'u3'`)
+      .get() as { emailVerified: number };
+    expect(stillNew.emailVerified).toBe(0);
+
+    client.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

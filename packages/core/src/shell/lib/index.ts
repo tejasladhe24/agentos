@@ -8,14 +8,17 @@ export {
 export { applyBranding, isFontUrl } from './chrome/apply-branding';
 export {
   AUTH_API_BASE,
+  EmailNotVerifiedError,
   fetchAuthSession,
   requestPasswordReset,
+  resendVerificationEmail,
   resetPasswordWithToken,
   signInWithEmail,
   signOutSession,
   signUpWithEmail,
   type AuthSessionOk,
   type AuthSessionView,
+  type SignUpResult,
 } from './auth/auth-api';
 export {
   collectPublicExtensionRoutes,

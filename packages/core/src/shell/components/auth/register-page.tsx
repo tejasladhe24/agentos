@@ -17,6 +17,7 @@ import {
 import { navigateApp, signUpWithEmail } from '@agentos/core/shell/lib';
 import { AuthFormCard, AuthFormPanel } from './auth-form-card';
 import { AuthPublicLayout } from './auth-public-layout';
+import { ResendVerificationButton } from './resend-verification-button';
 
 const registerSchema = z.object({
   name: z.string(),
@@ -39,6 +40,8 @@ export function RegisterPage({
   branding = { appName: 'AgentOS' },
 }: RegisterPageProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Set once the account exists but the address still needs verifying. */
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
 
   const form = useForm({
     defaultValues: {
@@ -52,17 +55,53 @@ export function RegisterPage({
     onSubmit: async ({ value }) => {
       setSubmitError(null);
       try {
-        await signUpWithEmail({
+        const result = await signUpWithEmail({
           email: value.email.trim(),
           password: value.password,
           name: value.name.trim() || undefined,
         });
+        if (result.verificationRequired) {
+          setPendingEmail(result.email);
+          return;
+        }
         navigateApp(afterSignInPath);
       } catch (err) {
         setSubmitError(err instanceof Error ? err.message : 'Sign-up failed');
       }
     },
   });
+
+  if (pendingEmail) {
+    return (
+      <AuthPublicLayout>
+        <AuthFormCard appName={branding.appName} logoUrl={branding.logoUrl}>
+          <AuthFormPanel>
+            <FieldGroup>
+              <div className="flex flex-col items-center gap-2 text-center">
+                <h1 className="text-2xl font-bold">Check your email</h1>
+                <p className="text-balance text-muted-foreground">
+                  We sent a verification link to {pendingEmail}. Open it to
+                  finish creating your account.
+                </p>
+              </div>
+              <ResendVerificationButton email={pendingEmail} />
+              <FieldDescription className="text-center">
+                Already verified?{' '}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto px-0"
+                  onClick={() => navigateApp('/login')}
+                >
+                  Login
+                </Button>
+              </FieldDescription>
+            </FieldGroup>
+          </AuthFormPanel>
+        </AuthFormCard>
+      </AuthPublicLayout>
+    );
+  }
 
   return (
     <AuthPublicLayout>

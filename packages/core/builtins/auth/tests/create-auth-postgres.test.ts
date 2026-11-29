@@ -4,6 +4,7 @@ import {
   createAuth,
   isPostgresUrl,
 } from '@agentos/core/builtins/auth/api/lib/create-auth';
+import type { AuthEmailMessage } from '@agentos/core/builtins/auth/api/lib/email-verification';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 
 describe('isPostgresUrl', () => {
@@ -24,11 +25,16 @@ describe.skipIf(!runPostgres)('createAuth postgres backend', () => {
   test(
     'boots, signs up, and checks permissions on Postgres',
     async () => {
+      const sent: AuthEmailMessage[] = [];
       const ctx = await createAuth({
         databasePath: postgresUrl,
         baseURL: 'http://127.0.0.1:6110',
+        appOrigin: 'http://localhost:5173',
         secret: 'test-secret-at-least-32-characters-long!!',
         seedDemoUsers: false,
+        sendEmail: async (message) => {
+          sent.push(message);
+        },
       });
       expect(ctx.dialect).toBe('postgres');
 
@@ -54,16 +60,24 @@ describe.skipIf(!runPostgres)('createAuth postgres backend', () => {
           }),
         );
         expect(signUp.status).toBe(200);
-        const body = (await signUp.json()) as {
-          user: { email: string };
-          roles: string[];
-        };
-        expect(body.user.email).toBe(email);
-        expect(body.roles).toContain('viewer');
+        expect(await signUp.json()).toEqual({
+          verificationRequired: true,
+          email,
+        });
 
+        const mail = sent.find((m) => m.to === email);
+        const link = mail?.body.match(/https?:\/\/\S+/)?.[0];
+        expect(link).toBeTruthy();
+        const verify = await handleAuthRequest(
+          ctx,
+          new Request(
+            `http://127.0.0.1:6110/verify-email${new URL(link!).search}`,
+          ),
+        );
+        expect(verify.status).toBe(302);
         const cookies =
-          typeof signUp.headers.getSetCookie === 'function'
-            ? signUp.headers.getSetCookie()
+          typeof verify.headers.getSetCookie === 'function'
+            ? verify.headers.getSetCookie()
             : [];
         const cookie = cookies.map((c) => c.split(';')[0]).join('; ');
 
