@@ -9,6 +9,7 @@ export function serializeConfigModule(config: ResolvedAgentosConfig): string {
   const runtime = {
     auth: config.auth,
     branding: config.branding,
+    tenancy: config.tenancy,
     builtins: config.builtins,
   };
   // Plain JS — Vite/Rollup load virtual modules as JavaScript (no TS syntax).

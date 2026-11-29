@@ -36,6 +36,7 @@ import {
 } from '@agentos/core/api/files';
 import {
   createApproval,
+  getApproval,
   listApprovals,
   resolveApproval,
   resolveHitlApiBase,
@@ -226,7 +227,7 @@ describe('ai client', () => {
 });
 
 describe('hitl client', () => {
-  test('list / create / resolve', async () => {
+  test('list / create / get / resolve', async () => {
     const approval = {
       id: 'a1',
       title: 'Ship',
@@ -234,6 +235,9 @@ describe('hitl client', () => {
       createdAt: '2026-01-01T00:00:00.000Z',
     };
     mockFetch(({ url, method, body }) => {
+      if (method === 'GET' && url.endsWith('/approvals/a1')) {
+        return Response.json(approval);
+      }
       if (method === 'GET' && url.includes('/approvals')) {
         expect(url).toContain('status=pending');
         return Response.json({ approvals: [approval] });
@@ -252,6 +256,7 @@ describe('hitl client', () => {
     const env = { AGENT_OS_HITL_API_BASE: 'http://hitl.test' };
     expect(await listApprovals('pending', env)).toEqual([approval]);
     expect(await createApproval({ title: 'Ship' }, env)).toEqual(approval);
+    expect(await getApproval('a1', env)).toEqual(approval);
     expect(await resolveApproval('a1', 'approved', env)).toEqual({
       ...approval,
       status: 'approved',

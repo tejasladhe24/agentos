@@ -30,9 +30,26 @@ export type AccountSessionView = {
   roles: string[];
   orgId: string | null;
   orgs: AccountOrgMembership[];
+  isOperator?: boolean;
+  tenancy?: {
+    orgs: 'single' | 'multi';
+    orgSwitching: boolean;
+    orgAdminCan: string[];
+  };
+  joinCandidate?: {
+    orgId: string;
+    orgName: string;
+    domain: string;
+  } | null;
+  pendingJoinRequest?: {
+    id: string;
+    orgId: string;
+    orgName: string;
+    status: string;
+  } | null;
 };
 
-const ADMIN_ROLES = new Set(['admin', 'owner']);
+const ADMIN_ROLES = new Set(['admin', 'org_admin', 'operator']);
 
 export function isAdminSessionRoles(roles: readonly string[]): boolean {
   return roles.some((role) => ADMIN_ROLES.has(role));

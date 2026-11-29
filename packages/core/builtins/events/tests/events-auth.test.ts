@@ -283,7 +283,7 @@ describe('createEventsAuthenticator', () => {
     expect(writeOrgId(session('o'))).toBe('o');
     expect(writeOrgId(SERVICE_ALL)).toBe('__platform__');
     expect(canManageJobs(admin('o'))).toBe(true);
-    expect(canManageJobs(session('o', ['owner']))).toBe(true);
+    expect(canManageJobs(session('o', ['org_admin']))).toBe(false);
     expect(canManageJobs(session('o'))).toBe(false);
     expect(canManageJobs(SERVICE_ALL)).toBe(true);
   });
@@ -442,7 +442,7 @@ describe('events org isolation', () => {
     await onlyB.cancel();
   });
 
-  test('publish stamps the caller org on the durable record', async () => {
+  test('publish stores durable outbox as platform; bus keeps caller org', async () => {
     const { deps, db } = makeDeps();
     await call(deps, '/publish', {
       principal: session('org-a'),
@@ -456,9 +456,11 @@ describe('events org isolation', () => {
       principal: SERVICE_ALL,
       body: { topic: 'demo' },
     });
+    // Outbox is a platform db-store collection — document orgId is always
+    // `__platform__` (tenant org still drives in-memory bus fan-out).
     expect([...db.outbox.values()].map((r) => r.orgId)).toEqual([
-      'org-a',
-      'org-b',
+      '__platform__',
+      '__platform__',
       '__platform__',
     ]);
   });

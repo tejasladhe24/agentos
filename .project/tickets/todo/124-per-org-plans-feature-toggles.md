@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let operators decide **which extensions and features each org gets**, through named plans. Needed for `saas` (your pricing tiers) and likely `customer-facing` (the client sells tiers to its customers). Today extension enable-state is **deployment-wide** (`agentos_gateway` platform collection, ticket **60**).
+Let operators decide **which extensions and features each org gets**, through named plans. Needed for `saas` (your pricing tiers, or a client selling tiers to its customers). Today extension enable-state is **deployment-wide** (`agentos_gateway` platform collection, ticket **60**).
 
 ## Depends on
 

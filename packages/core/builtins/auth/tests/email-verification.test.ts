@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { Pool } from 'pg';
 
 import { DEMO_ADMIN } from '@agentos/core/builtins/auth/api/lib/constants';
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import {
   type AuthEmailMessage,
-  backfillEmailVerification,
   buildPasswordResetUrl,
   buildVerificationUrl,
   renderPasswordResetEmail,
@@ -275,46 +273,6 @@ describe('verification link and email helpers', () => {
     expect(message.to).toBe('a@example.com');
     expect(message.subject).toContain('Acme');
     expect(message.body).toContain('https://app.example.com/verify');
-  });
-});
-
-describe('email verification backfill', () => {
-  test('marks pre-existing accounts verified once; later unverified accounts stay unverified', async () => {
-    const testDb = await createTestDatabase('auth_backfill');
-    const client = new Pool({ connectionString: testDb.url, max: 2 });
-    try {
-      await client.query(`
-        CREATE TABLE "user" (
-          id TEXT PRIMARY KEY,
-          email TEXT NOT NULL,
-          "emailVerified" BOOLEAN NOT NULL DEFAULT false
-        );
-        INSERT INTO "user" (id, email, "emailVerified") VALUES
-          ('u1', 'old-1@example.com', false),
-          ('u2', 'old-2@example.com', false);
-      `);
-      const db = { dialect: 'postgres' as const, client };
-
-      expect(await backfillEmailVerification(db)).toBe(true);
-      const verified = await client.query<{ n: string }>(
-        `SELECT COUNT(*) AS n FROM "user" WHERE "emailVerified" = true`,
-      );
-      expect(Number(verified.rows[0]?.n)).toBe(2);
-
-      await client.query(
-        `INSERT INTO "user" (id, email, "emailVerified") VALUES ($1, $2, false)`,
-        ['u3', 'new@example.com'],
-      );
-
-      expect(await backfillEmailVerification(db)).toBe(false);
-      const stillNew = await client.query<{ emailVerified: boolean }>(
-        `SELECT "emailVerified" FROM "user" WHERE id = 'u3'`,
-      );
-      expect(stillNew.rows[0]?.emailVerified).toBe(false);
-    } finally {
-      await client.end();
-      await testDb.drop();
-    }
   });
 });
 

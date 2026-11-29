@@ -138,7 +138,7 @@ Agents must never promote tickets to `done/` themselves.
 118. (Later) Per-org OAuth app credentials
 119. Files: streaming uploads and a higher upload cap
 120. Files: UploadThing listing from the index + SDK cleanup
-121. Tenancy presets: `saas` / `internal` / `customer-facing` (operators, org admins, delegation, invites)
+121. Tenancy: operators, org admins, `orgs` single|multi, domain join requests
 122. Ticket reconciliation: promote covered in-progress → done — **done** (94–114 → `done/`)
 123. Per-org SSO connections
 124. Per-org plans and feature toggles
@@ -176,7 +176,7 @@ Agents must never promote tickets to `done/` themselves.
 
 **BYOK + storage mounts:** **103**–**114** done (reconciled in **122**). Later: **115**–**118**. Follow-ups: **119** (streaming uploads), **120** (UploadThing index listing).
 
-**Delivery types / tenancy:** **121** first (presets `saas` / `internal` / `customer-facing`), then **123** (per-org SSO) and **124** (plans) → **125** (usage limits). **126** later. Product MVPs **88**–**92** declare their delivery type and prefer **121**.
+**Delivery types / tenancy:** **121** first (saas model + `orgs` single|multi + domain join requests), then **123** (per-org SSO) and **124** (plans) → **125** (usage limits). **126** later. Product MVPs **88**–**92** declare tenancy and prefer **121**.
 
 **Deploy order:** **53 → 54 → 55 → 56 → 57 → 58 → 59 → 62 → 63 → 64** (done through **64**); **60** / **61** / **67**–**69** done; finish files durability via **65** after enabling R2.
 

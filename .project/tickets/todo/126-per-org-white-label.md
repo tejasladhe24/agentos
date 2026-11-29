@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a `customer-facing` deployment show **each client customer its own branding** — logo, name, colors, and optionally a custom domain — on top of the deployment branding in `agentos.config.ts`.
+Let a `saas` deployment show **each customer org its own branding** — logo, name, colors, and optionally a custom domain — on top of the deployment branding in `agentos.config.ts`.
 
 ## Depends on
 

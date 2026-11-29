@@ -1,4 +1,5 @@
 import { readScope, writeOrgId, type EventsPrincipal } from './auth';
+import { PLATFORM_ORG_ID } from './constants';
 import { json, parseJobId, readJsonBody, unavailable } from './http';
 import type { CreateJobInput, JobsStore } from './jobs-store';
 import type { EventBus } from './event-bus';
@@ -83,10 +84,13 @@ export async function handlePublish(
 
   const orgId = writeOrgId(principal);
   try {
+    // Outbox is a platform db-store collection: document `orgId` must be
+    // `__platform__` or insert 403s (`orgId mismatch`). Keep the caller's
+    // org on the in-memory bus so session subscribers still fan out.
     const record = await deps.outbox.publish(
       topic,
       body?.payload ?? null,
-      orgId,
+      PLATFORM_ORG_ID,
     );
     const msg = deps.bus.publish(topic, record.payload, orgId);
     return json({

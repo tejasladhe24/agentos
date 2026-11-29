@@ -31,7 +31,7 @@ export function SettingsView(props: SettingsViewProps = {}) {
       aria-label="Settings"
     >
       <main
-        className="mt-20 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        className="py-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         data-slot="settings-content"
       >
         {activeItem ? (

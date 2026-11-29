@@ -26,6 +26,11 @@ export type ExtensionSettingsSection = {
   entries?: ExtensionSettingsEntry[];
   /** Whole section hidden from the Settings sidebar for non-admins. */
   adminOnly?: boolean;
+  /** Visibility scope (ticket 121). */
+  scope?: 'personal' | 'org' | 'deployment';
+  /** Org-settings capability required when scope is `org`. */
+  capability?:
+    'members' | 'integrations' | 'storage' | 'retention' | 'sso' | 'roles';
 };
 
 /** Event-bus topics an extension declared in `meta.json` `events`. */

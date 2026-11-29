@@ -21,11 +21,15 @@ const server = Bun.serve({
   async fetch(request) {
     return handleHitlRequest(store, request, {
       resolveOrgId: (req) => resolveSessionOrgId(req),
-      publishResolved: async (payload, orgId) => {
-        await publish('hitl.resolved', payload, undefined, { orgId });
+      // Outbox is a platform collection — publishing with a tenant orgId
+      // 403s (`orgId mismatch`). Platform-scope the bus event; Approvals
+      // still refreshes via poll, and service subscribers (auth join
+      // watcher) see every `hitl.resolved`.
+      publishResolved: async (payload) => {
+        await publish('hitl.resolved', payload);
       },
-      publishRequested: async (payload, orgId) => {
-        await publish('hitl.requested', payload, undefined, { orgId });
+      publishRequested: async (payload) => {
+        await publish('hitl.requested', payload);
       },
     });
   },

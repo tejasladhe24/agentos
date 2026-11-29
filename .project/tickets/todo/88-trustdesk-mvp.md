@@ -18,7 +18,7 @@ Source: [`.project/portfolio/portfolio-briefs.md`](../../portfolio/portfolio-bri
 
 ## Delivery type
 
-Your own vertical product: demo as `tenancy.preset: 'saas'` (each SaaS company is an org; open sign-up creates its org). The same pack can later be delivered to a client as `customer-facing` (e.g. a GRC consultancy serving many SaaS companies).
+Your own vertical product: demo with default multi-org tenancy (each SaaS company is an org; domain join requests for teammates). Delivered as a single-company workspace with `tenancy.orgs: 'single'` when needed.
 
 ## Done when
 

@@ -74,7 +74,7 @@ export type ExtensionSettingsEntryMeta = {
   hint?: string;
   /** Optional extra search keywords. */
   keywords?: string[];
-  /** Hidden from Settings search for non-admins (`admin` / `owner` only). */
+  /** Hidden from Settings search for non-admins (`admin` / `org_admin` only). */
   adminOnly?: boolean;
 };
 
@@ -96,6 +96,11 @@ export type ExtensionSettingsSectionMeta = {
   entries?: ExtensionSettingsEntryMeta[];
   /** Whole section hidden from the Settings sidebar for non-admins. */
   adminOnly?: boolean;
+  /** Visibility scope (ticket 121). Defaults inferred from adminOnly. */
+  scope?: 'personal' | 'org' | 'deployment';
+  /** Org-settings capability required when scope is `org`. */
+  capability?:
+    'members' | 'integrations' | 'storage' | 'retention' | 'sso' | 'roles';
 };
 
 /** One public SPA UI entry from `meta.json` `public.ui`. */

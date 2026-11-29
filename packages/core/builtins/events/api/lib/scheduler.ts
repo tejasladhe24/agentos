@@ -48,10 +48,11 @@ export async function runSchedulerTick(deps: SchedulerDeps): Promise<number> {
         const topic = job.topic?.trim();
         if (!topic) throw new Error('job missing topic');
         const orgId = job.orgId ?? PLATFORM_ORG_ID;
+        // Outbox is platform-scoped in db-store; bus keeps the job's org for fan-out.
         const record = await deps.outbox.publish(
           topic,
           job.payload ?? null,
-          orgId,
+          PLATFORM_ORG_ID,
         );
         deps.bus.publish(topic, record.payload, orgId);
       } else {

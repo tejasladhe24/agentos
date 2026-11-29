@@ -18,7 +18,7 @@ const ADMIN_SESSION: AuthSession = {
   session: { id: 's-admin', expiresAt: '2099-01-01T00:00:00.000Z' },
   roles: ['admin'],
   orgId: 'org-1',
-  orgs: [{ id: 'org-1', name: 'Acme', role: 'owner' }],
+  orgs: [{ id: 'org-1', name: 'Acme', role: 'org_admin' }],
 };
 
 const originalFetch = globalThis.fetch;

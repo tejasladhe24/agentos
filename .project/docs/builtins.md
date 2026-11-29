@@ -149,15 +149,15 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 
 **Auth org APIs** (cookie session required):
 
-| Method | Path                        | Role                                           |
-| ------ | --------------------------- | ---------------------------------------------- |
-| `GET`  | `/api/ext/auth/orgs`        | List memberships + active `orgId`              |
-| `POST` | `/api/ext/auth/orgs`        | Create org (creator → `owner`, becomes active) |
-| `POST` | `/api/ext/auth/orgs/switch` | `{ orgId }` — membership required              |
+| Method | Path                        | Role                                                                                                           |
+| ------ | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/ext/auth/orgs`        | List memberships + active `orgId`                                                                              |
+| `POST` | `/api/ext/auth/orgs`        | Create org (creator → `org_admin`, becomes active; blocked when `tenancy.orgs === 'single'` and an org exists) |
+| `POST` | `/api/ext/auth/orgs/switch` | `{ orgId }` — membership required                                                                              |
 
 `GET /session` includes `orgId` and `orgs: { id, name, role }[]`. Kit: `requireOrg()` from `@agentos/core/api/auth`.
 
-**Role admin APIs** (require permission `auth.roles.manage` — seeded on `admin` / `owner`):
+**Role admin APIs** (require `org_admin` + `orgAdminCan` capability, or `operator`; permission `auth.roles.manage` remains seeded on `org_admin` / legacy `admin` / `owner`):
 
 | Method | Path                                    | Role                                                          |
 | ------ | --------------------------------------- | ------------------------------------------------------------- |
@@ -167,7 +167,7 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 | `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets |
 | `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants for a role       |
 
-Permission checks resolve **active org membership role** plus global `user_roles`. Seeded roles: `admin`, `owner`, `reviewer`, `sales`, `viewer`, `external_viewer`. Product permissions (e.g. `trustdesk.*`) are added by apps via the permissions PUT.
+Permission checks resolve **active org membership role** plus global `user_roles`. Seeded roles: `operator`, `org_admin`, `member`, `admin`, `owner`, `reviewer`, `sales`, `viewer`, `external_viewer`. Product permissions (e.g. `trustdesk.*`) are added by apps via the permissions PUT.
 
 **db-store isolation**
 

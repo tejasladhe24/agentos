@@ -8,6 +8,17 @@ export {
 } from './lib/load-config';
 export type { LoadAgentosConfigOptions } from './lib/load-config';
 export { serializeConfigModule } from './lib/serialize-config';
+export {
+  ORG_ADMIN_CAPABILITIES,
+  resolveTenancy,
+  tenancyAllowsOrgAdmin,
+} from './lib/tenancy';
+export type {
+  AgentosTenancyConfig,
+  OrgAdminCapability,
+  ResolvedTenancy,
+  TenancyOrgsMode,
+} from './lib/tenancy';
 export type {
   AgentosAuthConfig,
   AgentosBrandingConfig,

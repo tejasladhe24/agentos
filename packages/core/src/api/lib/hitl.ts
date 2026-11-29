@@ -49,6 +49,14 @@ export async function createApproval(
   return postJson<Approval>(`${base}/approvals`, input, 'hitl createApproval');
 }
 
+export async function getApproval(id: string, env?: EnvMap): Promise<Approval> {
+  const base = resolveHitlApiBase(env ?? Bun.env);
+  return getJson<Approval>(
+    `${base}/approvals/${encodeURIComponent(id)}`,
+    'hitl getApproval',
+  );
+}
+
 export async function resolveApproval(
   id: string,
   decision: 'approved' | 'rejected',

@@ -1,3 +1,4 @@
+import { resolveTenancy } from './tenancy';
 import type { AgentosConfig, ResolvedAgentosConfig } from './types';
 
 export const DEFAULT_AGENTOS_CONFIG: ResolvedAgentosConfig = {
@@ -11,6 +12,7 @@ export const DEFAULT_AGENTOS_CONFIG: ResolvedAgentosConfig = {
   branding: {
     appName: 'AgentOS',
   },
+  tenancy: resolveTenancy(undefined),
   builtins: {},
 };
 
@@ -40,6 +42,7 @@ export function resolveAgentosConfig(
       fontSans: raw.branding?.fontSans,
       fontHeading: raw.branding?.fontHeading,
     },
+    tenancy: resolveTenancy(raw.tenancy),
     builtins: { ...(raw.builtins ?? {}) },
   };
 }

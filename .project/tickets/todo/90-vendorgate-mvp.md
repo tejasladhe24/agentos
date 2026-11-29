@@ -17,7 +17,7 @@ Source: [`.project/portfolio/portfolio-briefs.md`](../../portfolio/portfolio-bri
 
 ## Delivery type
 
-Your own vertical product: demo as `tenancy.preset: 'saas'` (each property-management company is an org; vendors use signed upload links). Delivered to a single property manager, use `internal`. Depends on ticket **121** (tenancy presets) — preferred.
+Your own vertical product: demo with multi-org tenancy (each property-management company is an org; vendors use signed upload links). Delivered to a single property manager with `tenancy.orgs: 'single'`. Depends on ticket **121** — preferred.
 
 ## Done when
 

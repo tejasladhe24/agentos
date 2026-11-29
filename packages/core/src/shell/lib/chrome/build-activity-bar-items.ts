@@ -27,7 +27,7 @@ const MANAGER_ITEM: ActivityBarItem = {
   Icon: SquaresFourIcon,
 };
 
-/** Secondary Activity Bar items restricted to admin / owner roles (ticket 128). */
+/** Secondary Activity Bar items restricted to admin / org_admin roles (ticket 128). */
 const ADMIN_ONLY_SECONDARY_IDS = new Set<string>(['secrets', 'extensions']);
 
 function isSecondary(ext: ExtensionEntry): boolean {

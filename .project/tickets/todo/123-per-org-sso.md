@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let each org sign in through **its own identity provider** (Okta, Entra ID, Google Workspace, any OIDC/SAML IdP). Needed for `saas` and `customer-facing` deployments (ticket **121**), where each customer has its own IdP. Today SSO is one deployment-wide provider from env (`AGENT_OS_EXT_AUTH_SSO_*`), which fits `internal` only.
+Let each org sign in through **its own identity provider** (Okta, Entra ID, Google Workspace, any OIDC/SAML IdP). Needed for `saas` deployments (ticket **121**), where each customer has its own IdP. Today SSO is one deployment-wide provider from env (`AGENT_OS_EXT_AUTH_SSO_*`), which fits `internal` only.
 
 ## Depends on
 

@@ -54,8 +54,28 @@ export function buildSettingsItems(input: {
   contributions: UiContribution[];
   /** When false, `adminOnly` sections and entries are omitted. Default true. */
   isAdmin?: boolean;
+  /** Deployment-wide operator (ticket 121). */
+  isOperator?: boolean;
+  /** Capabilities an org admin may see under `scope: 'org'`. */
+  orgAdminCan?: readonly string[];
 }): SettingsNavItem[] {
-  const { extensions, contributions, isAdmin = true } = input;
+  const {
+    extensions,
+    contributions,
+    isAdmin = true,
+    isOperator = false,
+    orgAdminCan,
+  } = input;
+  const capabilities = new Set(
+    orgAdminCan ?? [
+      'members',
+      'integrations',
+      'storage',
+      'retention',
+      'sso',
+      'roles',
+    ],
+  );
   const extById = new Map(extensions.map((ext) => [ext.id, ext]));
   const items: SettingsNavItem[] = [];
 
@@ -70,6 +90,16 @@ export function buildSettingsItems(input: {
     if (declared && declared.length > 0) {
       for (const section of declared) {
         if (!isAdmin && section.adminOnly) continue;
+        const scope = section.scope ?? (section.adminOnly ? 'org' : 'personal');
+        if (scope === 'deployment' && !isOperator) continue;
+        if (
+          scope === 'org' &&
+          !isOperator &&
+          section.capability &&
+          !capabilities.has(section.capability)
+        ) {
+          continue;
+        }
         items.push({
           key: `${ext.id}:${section.id}`,
           extensionId: ext.id,

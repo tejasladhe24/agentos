@@ -20,6 +20,13 @@ declare module 'virtual:agentos-config' {
       fontSans?: string;
       fontHeading?: string;
     };
+    tenancy: {
+      orgs: 'single' | 'multi';
+      orgSwitching: boolean;
+      orgAdminCan: Array<
+        'members' | 'integrations' | 'storage' | 'retention' | 'sso' | 'roles'
+      >;
+    };
     builtins: Record<string, Record<string, unknown>>;
   };
 }

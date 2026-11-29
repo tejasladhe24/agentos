@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 
+import type { Approval } from '@agentos/core/api/hitl';
 import { DEMO_ADMIN } from '@agentos/core/builtins/auth/api/lib/constants';
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import {
@@ -9,11 +10,45 @@ import {
 import type { AuthEmailMessage } from '@agentos/core/builtins/auth/api/lib/email-verification';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import { cookieHeaderFrom } from '@agentos/core/builtins/auth/api/lib/http';
+import {
+  applyOrgJoinApproval,
+  type OrgJoinHitlClient,
+} from '@agentos/core/builtins/auth/api/lib/org-join-hitl';
 import { removeOrgMember } from '@agentos/core/builtins/auth/api/lib/org-store';
 import {
   createTestDatabase,
   type TestDatabase,
 } from '@agentos/core/builtins/db-store/tests/pg-test-db';
+
+function memoryOrgJoinHitl(): OrgJoinHitlClient {
+  const store = new Map<string, Approval>();
+  return {
+    async createApproval(input) {
+      const approval: Approval = {
+        id: crypto.randomUUID(),
+        title: input.title,
+        ...(input.body !== undefined ? { body: input.body } : {}),
+        ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      store.set(approval.id, approval);
+      return approval;
+    },
+    async listApprovals(status) {
+      const all = [...store.values()];
+      return status ? all.filter((a) => a.status === status) : all;
+    },
+    async getApproval(id) {
+      const approval = store.get(id);
+      if (!approval) throw new Error(`approval ${id} not found`);
+      return approval;
+    },
+    async publishRequested() {
+      // no-op in tests
+    },
+  };
+}
 
 describe('isGenericEmailDomain', () => {
   test.each([
@@ -207,6 +242,7 @@ describe('org on sign-up (ticket 150)', () => {
       baseURL: 'http://127.0.0.1:6110',
       appOrigin: 'http://localhost:5173',
       secret: 'test-secret-at-least-32-characters-long!!',
+      orgJoinHitl: memoryOrgJoinHitl(),
       sendEmail: async (message) => {
         if (failInviteMail && /invited you/.test(message.subject)) {
           throw new Error('provider down');
@@ -216,7 +252,7 @@ describe('org on sign-up (ticket 150)', () => {
     });
   });
 
-  test('generic address: owner of "<First name>\'s Org", set active', async () => {
+  test('generic address: org_admin of "<First name>\'s Org", set active', async () => {
     const cookie = await signUpAndVerify({
       email: 'jane.doe@gmail.com',
       name: 'Jane Doe',
@@ -225,7 +261,7 @@ describe('org on sign-up (ticket 150)', () => {
     expect(session.orgs).toHaveLength(1);
     expect(session.orgs[0]).toMatchObject({
       name: "Jane's Org",
-      role: 'owner',
+      role: 'org_admin',
     });
     expect(session.orgId).toBe(session.orgs[0]!.id);
   });
@@ -269,22 +305,25 @@ describe('org on sign-up (ticket 150)', () => {
     expect(session.orgs).toHaveLength(1);
     expect(session.orgs[0]).toMatchObject({
       name: "Fresh's Org",
-      role: 'owner',
+      role: 'org_admin',
     });
   });
 
-  test('company domain: owner of an org named after the domain', async () => {
+  test('company domain: org_admin of an org named after the domain', async () => {
     const cookie = await signUpAndVerify({
       email: 'sam@example.com',
       name: 'Sam Lee',
     });
     const session = await sessionOf(cookie);
     expect(session.orgs).toHaveLength(1);
-    expect(session.orgs[0]).toMatchObject({ name: 'Example', role: 'owner' });
+    expect(session.orgs[0]).toMatchObject({
+      name: 'Example',
+      role: 'org_admin',
+    });
     expect(session.orgId).toBe(session.orgs[0]!.id);
   });
 
-  test('the new owner can manage their own org (invite permission)', async () => {
+  test('the new org_admin can manage their own org (invite permission)', async () => {
     const cookie = await signIn('sam@example.com').then(cookieHeaderFrom);
     const res = await post(
       '/orgs/members/invite',
@@ -381,9 +420,9 @@ describe('org on sign-up (ticket 150)', () => {
     }
   });
 
-  test('sign-in gives an org-less account its default org once', async () => {
+  test('sign-in heals a mailbox-provider account with no org', async () => {
     const cookie = await signUpAndVerify({
-      email: 'orphan@acme.co.uk',
+      email: 'orphan@gmail.com',
       name: 'Orphan',
     });
     const first = await sessionOf(cookie);
@@ -393,18 +432,94 @@ describe('org on sign-up (ticket 150)', () => {
     await removeOrgMember(ctx.db, first.orgs[0]!.id, first.user.id);
     expect((await sessionOf(cookie)).orgs).toHaveLength(0);
 
-    const healed = await signIn('orphan@acme.co.uk');
+    const healed = await signIn('orphan@gmail.com');
     expect(healed.status).toBe(200);
     const healedBody = (await healed.json()) as SessionBody;
     expect(healedBody.orgs).toHaveLength(1);
-    expect(healedBody.orgs[0]).toMatchObject({ name: 'Acme', role: 'owner' });
+    expect(healedBody.orgs[0]).toMatchObject({
+      name: "Orphan's Org",
+      role: 'org_admin',
+    });
     expect(healedBody.orgId).toBe(healedBody.orgs[0]!.id);
 
     // A second sign-in must not create another org.
     const again = (await (
-      await signIn('orphan@acme.co.uk')
+      await signIn('orphan@gmail.com')
     ).json()) as SessionBody;
     expect(again.orgs).toEqual(healedBody.orgs);
+  });
+
+  test('company domain: second user gets join candidate, not a new org', async () => {
+    const firstCookie = await signUpAndVerify({
+      email: 'founder@contoso.io',
+      name: 'Founder',
+    });
+    const first = await sessionOf(firstCookie);
+    expect(first.orgs).toHaveLength(1);
+    expect(first.orgs[0]).toMatchObject({
+      name: 'Contoso',
+      role: 'org_admin',
+    });
+
+    const secondCookie = await signUpAndVerify({
+      email: 'hire@contoso.io',
+      name: 'Hire',
+    });
+    const second = await sessionOf(secondCookie);
+    expect(second.orgs).toHaveLength(0);
+    expect(second.orgId).toBeNull();
+    const sessionRes = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/session', {
+        headers: { cookie: secondCookie },
+      }),
+    );
+    const payload = (await sessionRes.json()) as {
+      orgs: unknown[];
+      joinCandidate: { orgId: string; orgName: string; domain: string } | null;
+    };
+    expect(payload.orgs).toHaveLength(0);
+    expect(payload.joinCandidate).toEqual({
+      orgId: first.orgs[0]!.id,
+      orgName: 'Contoso',
+      domain: 'contoso.io',
+    });
+
+    const requestRes = await post(
+      '/orgs/join-requests',
+      { orgId: first.orgs[0]!.id },
+      secondCookie,
+    );
+    expect(requestRes.status).toBe(200);
+    const requestBody = (await requestRes.json()) as {
+      request: { id: string; status: string };
+      pendingJoinRequest: { id: string; orgName: string } | null;
+    };
+    expect(requestBody.request.status).toBe('pending');
+    expect(requestBody.pendingJoinRequest).toMatchObject({
+      id: requestBody.request.id,
+      orgName: 'Contoso',
+    });
+
+    // Org admin resolves via HITL Approvals; auth applies the side effect.
+    const pending = await ctx.orgJoinHitl!.getApproval(requestBody.request.id);
+    const outcome = await applyOrgJoinApproval(ctx, {
+      ...pending,
+      status: 'approved',
+      resolvedAt: new Date().toISOString(),
+    });
+    expect(outcome).toBe('added');
+
+    const afterSignIn = (await (
+      await signIn('hire@contoso.io')
+    ).json()) as SessionBody;
+    expect(afterSignIn.orgs).toEqual([
+      {
+        id: first.orgs[0]!.id,
+        name: 'Contoso',
+        role: 'member',
+      },
+    ]);
   });
 
   test('concurrent sign-ins create a single default org', async () => {

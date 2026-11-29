@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { createApp } from '@agentos/core/api';
 import {
   getSession,
+  requireOperator,
   requireOrg,
   requirePermissions,
   requireRoles,
@@ -16,7 +17,7 @@ const ADMIN_SESSION: AuthSession = {
   session: { id: 's-admin', expiresAt: '2099-01-01T00:00:00.000Z' },
   roles: ['admin'],
   orgId: 'org-1',
-  orgs: [{ id: 'org-1', name: 'Acme', role: 'owner' }],
+  orgs: [{ id: 'org-1', name: 'Acme', role: 'org_admin' }],
 };
 
 const VIEWER_SESSION: AuthSession = {
@@ -279,5 +280,38 @@ describe('@agentos/core/api/auth middleware', () => {
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ orgId: 'org-1' });
+  });
+
+  test('requireOperator → 403 when session is not operator', async () => {
+    mockAuthFetch({
+      sessionByCookie: { 'session=admin': ADMIN_SESSION },
+    });
+    const app = createApp();
+    app.route('GET', '/ops', (c) => c.json({ ok: true }), [requireOperator]);
+    const res = await app.fetch(
+      new Request('http://localhost/ops', {
+        headers: { cookie: 'session=admin' },
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  test('requireOperator → 200 when isOperator', async () => {
+    const operatorSession: AuthSession = {
+      ...ADMIN_SESSION,
+      isOperator: true,
+      roles: ['admin', 'operator'],
+    };
+    mockAuthFetch({
+      sessionByCookie: { 'session=op': operatorSession },
+    });
+    const app = createApp();
+    app.route('GET', '/ops', (c) => c.json({ ok: true }), [requireOperator]);
+    const res = await app.fetch(
+      new Request('http://localhost/ops', {
+        headers: { cookie: 'session=op' },
+      }),
+    );
+    expect(res.status).toBe(200);
   });
 });

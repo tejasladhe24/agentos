@@ -21,6 +21,18 @@ mock.module('virtual:agentos-config', () => ({
     branding: {
       appName: 'AgentOS',
     },
+    tenancy: {
+      orgs: 'multi',
+      orgSwitching: true,
+      orgAdminCan: [
+        'members',
+        'integrations',
+        'storage',
+        'retention',
+        'sso',
+        'roles',
+      ],
+    },
     builtins: {},
   },
 }));

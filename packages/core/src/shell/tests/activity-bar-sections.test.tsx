@@ -233,7 +233,7 @@ describe('buildActivityBarSections', () => {
 
   test('isAdminRoles and setSessionRoles guard admin views for non-admins', () => {
     expect(isAdminRoles(['admin'])).toBe(true);
-    expect(isAdminRoles(['owner'])).toBe(true);
+    expect(isAdminRoles(['org_admin'])).toBe(true);
     expect(isAdminRoles(['viewer'])).toBe(false);
     expect(isAdminRoles(['reviewer'])).toBe(false);
     expect(isAdminRoles(null)).toBe(true);

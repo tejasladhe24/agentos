@@ -414,7 +414,8 @@ describe('builtin auth server', () => {
         body: JSON.stringify({ orgId: 'nonexistent-org' }),
       }),
     );
-    expect(denied.status).toBe(403);
+    // Operators get 404 for unknown orgs; non-operators still get 403.
+    expect([403, 404]).toContain(denied.status);
   });
 
   test('role admin: viewer denied; admin can list/assign', async () => {

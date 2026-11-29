@@ -26,7 +26,7 @@ export const DEFAULT_TICK_MS = 1_000;
 export const PLATFORM_ORG_ID = '__platform__';
 
 /** Roles allowed to manage scheduled jobs from a browser session. */
-export const JOB_ADMIN_ROLES: ReadonlySet<string> = new Set(['admin', 'owner']);
+export const JOB_ADMIN_ROLES: ReadonlySet<string> = new Set(['admin']);
 
 /** Longest accepted topic name. */
 export const MAX_TOPIC_LENGTH = 128;
