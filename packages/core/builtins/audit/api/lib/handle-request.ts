@@ -109,6 +109,11 @@ export async function handleAuditRequest(
     if (!org.ok) {
       return json({ error: org.error }, { status: org.status });
     }
+    // Ingest is peer/service only (X-AgentOS-Org-Id). Browser sessions read via
+    // GET + audit.read; they must not append arbitrary audit rows.
+    if (org.via !== 'header') {
+      return json({ error: 'forbidden' }, { status: 403 });
+    }
 
     const body = await readJsonBody(request);
     const action = typeof body?.action === 'string' ? body.action.trim() : '';

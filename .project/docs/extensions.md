@@ -484,6 +484,17 @@ export const POST: RouteHandlers['POST'] = async (c) => {
 };
 ```
 
+### FDE checklist: permissions end-to-end
+
+Do not ship session-only gates on privileged routes. For each sensitive action:
+
+1. **Declare** the resource/action in `meta.json` `permissions` (catalog ids like `crm.read`).
+2. **Enforce on the API** with `requirePermissions('crm.read')` (file-based routes) or the builtin’s `checkPermission` / `ensurePermission` helper — same string `/permissions/check` resolves (role defaults ∪ permission groups).
+3. **Gate the UI** with `<Can permission="crm.read">` / `useCan` from `@agentos/core/client` (fail closed). Keep `adminOnly` for Settings chrome; `<Can>` is fine-grained inside.
+4. Prefer catalog ids already used by builtins (`files.write`, `email.send`, `integrations.manage`, `ai.use`, …). Org admins grant extras via Auth › Organization permission groups.
+
+`adminOnly` ≠ authorization. APIs remain authoritative even when the UI hides a control.
+
 ## UI
 
 Import `@agentos/core/client` for host SDK hooks (`HostProvider`, `useHostStorage`, `useHostAI`, `useHostHITL`, `useHostNotifications`, `useHostApi`, `useHostNavigation`, `useHostEvent`, `useHostPublish`, `useHostSharedState`, `useHostAuth`, `useHostFiles`). Iframes are sandboxed without popups or top navigation, so open external pages (OAuth consent, "Open in Google") with `useHostNavigation().openExternal(url, { sameTab? })`; the Shell accepts only absolute `http(s)` URLs. **`@agentos/core/client` is for `ui/*.tsx` only** — never import it from `api/routes/**` or Python services (use `@agentos/core/api/*` / `agentos.*` there). For base controls (buttons, inputs, checkboxes, selects, dropdowns, …) import from **`@agentos/ui/components/*`** (shadcn) — do not use native HTML controls unless specifically required. Views are wrapped by framework iframe bootstrap — no Comlink / handshake boilerplate in FDE code.

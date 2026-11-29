@@ -18,6 +18,10 @@ import {
   setGroupPermissions,
   updatePermissionGroup,
 } from './permission-groups-store';
+import {
+  invalidateUserPermissionCache,
+  invalidateUsersPermissionCache,
+} from './invalidate-permission-cache';
 import { listEffectivePermissions, userHasPermission } from './rbac-store';
 import { isOrgMember, resolveActiveOrgId } from './org-store';
 import { canOrgAdmin } from './tenancy-policy';
@@ -241,10 +245,16 @@ export async function handleDeletePermissionGroup(
   if (!groupId || groupId.includes('/')) {
     return json({ error: 'group id required' }, { status: 400 });
   }
+  const before = await getPermissionGroupDetail(ctx.db, gate.orgId, groupId);
   const deleted = await deletePermissionGroup(ctx.db, gate.orgId, groupId);
   if (!deleted) {
     return json({ error: 'group not found' }, { status: 404 });
   }
+  await invalidateUsersPermissionCache(
+    ctx,
+    gate.orgId,
+    before?.memberUserIds ?? [],
+  );
   await auditGroup(
     'auth.permission_group.delete',
     gate.session.user.email,
@@ -279,6 +289,12 @@ export async function handleSetPermissionGroupRules(
     return json({ error: 'permissions array required' }, { status: 400 });
   }
   const next = await setGroupPermissions(ctx.db, groupId, permissions);
+  const group = await getPermissionGroupDetail(ctx.db, gate.orgId, groupId);
+  await invalidateUsersPermissionCache(
+    ctx,
+    gate.orgId,
+    group?.memberUserIds ?? [],
+  );
   await auditGroup(
     'auth.permission_group.permissions',
     gate.session.user.email,
@@ -286,7 +302,6 @@ export async function handleSetPermissionGroupRules(
     groupId,
     { permissions: next },
   );
-  const group = await getPermissionGroupDetail(ctx.db, gate.orgId, groupId);
   return json({ group });
 }
 
@@ -319,6 +334,7 @@ export async function handleAddPermissionGroupMember(
   if (!ok) {
     return json({ error: 'group not found' }, { status: 404 });
   }
+  await invalidateUserPermissionCache(ctx, userId, gate.orgId);
   await auditGroup(
     'auth.permission_group.member_add',
     gate.session.user.email,
@@ -360,6 +376,7 @@ export async function handleRemovePermissionGroupMember(
   if (!removed) {
     return json({ error: 'member not in group' }, { status: 404 });
   }
+  await invalidateUserPermissionCache(ctx, userId, gate.orgId);
   await auditGroup(
     'auth.permission_group.member_remove',
     gate.session.user.email,

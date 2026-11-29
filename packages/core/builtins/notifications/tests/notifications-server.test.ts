@@ -88,7 +88,7 @@ describe('builtin notifications server', () => {
 
     const recent = await handleNotificationsRequest(
       store,
-      new Request('http://127.0.0.1:6117/recent'),
+      new Request('http://127.0.0.1:6117/recent', { headers: PEER }),
       providers,
     );
     const body = (await recent.json()) as { notifications: unknown[] };
@@ -142,7 +142,7 @@ describe('builtin notifications server', () => {
 
     const recent = await handleNotificationsRequest(
       store,
-      new Request('http://127.0.0.1:6117/recent'),
+      new Request('http://127.0.0.1:6117/recent', { headers: PEER }),
       providers,
     );
     const body = (await recent.json()) as {
@@ -215,7 +215,7 @@ describe('builtin notifications server', () => {
     const storeB = createNotifyStore(mockDb(false, backing));
     const recent = await handleNotificationsRequest(
       storeB,
-      new Request('http://127.0.0.1:6117/recent'),
+      new Request('http://127.0.0.1:6117/recent', { headers: PEER }),
       providers,
     );
     const body = (await recent.json()) as {
@@ -298,7 +298,7 @@ describe('builtin notifications server', () => {
 
     const recent = await handleNotificationsRequest(
       store,
-      new Request('http://127.0.0.1:6117/recent'),
+      new Request('http://127.0.0.1:6117/recent', { headers: PEER }),
       providers,
     );
     const body = (await recent.json()) as { notifications: unknown[] };

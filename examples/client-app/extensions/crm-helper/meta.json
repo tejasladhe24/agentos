@@ -5,5 +5,13 @@
     "language": "bun",
     "port": 6101,
     "routesDir": "api/routes"
+  },
+  "permissions": {
+    "resource": "crm",
+    "label": "CRM",
+    "actions": [
+      { "id": "read", "label": "Search contacts and read CRM data" },
+      { "id": "write", "label": "Create deals and mutate CRM data" }
+    ]
   }
 }

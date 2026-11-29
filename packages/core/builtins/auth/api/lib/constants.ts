@@ -77,6 +77,9 @@ export const PERMISSION_EMAIL_SEND = 'email.send';
 /** Configure tenant BYOK integrations (email, SMS, storage, AI). Admin. */
 export const PERMISSION_INTEGRATIONS_MANAGE = 'integrations.manage';
 
+/** Run AI generate/chat/embed/image (builtin ai). Seeded on org_member. */
+export const PERMISSION_AI_USE = 'ai.use';
+
 /**
  * Fixed membership / system roles only (ticket 155 / epic 154).
  * Portfolio access (`reviewer`, `sales`, …) moves to permission groups (157).

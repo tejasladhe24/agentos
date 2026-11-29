@@ -7,6 +7,7 @@ import {
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import {
+  cacheInvalidateUser,
   permissionCacheKey,
   type PermissionCacheFetch,
 } from '@agentos/core/builtins/auth/api/lib/permission-cache';
@@ -108,7 +109,7 @@ describe('auth permission check + cache-store', () => {
     });
 
     const cacheUser = adminOrgId ? `${adminUserId}:${adminOrgId}` : adminUserId;
-    const key = permissionCacheKey(cacheUser, PERMISSION_ADMIN_ONLY);
+    const key = permissionCacheKey(cacheUser, PERMISSION_ADMIN_ONLY, '0');
     expect(await memory.get(key)).toEqual({ allowed: true });
 
     // Overwrite cache to prove subsequent reads skip Postgres.
@@ -128,6 +129,25 @@ describe('auth permission check + cache-store', () => {
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual({
       allowed: false,
+      permission: PERMISSION_ADMIN_ONLY,
+    });
+
+    // Invalidation bumps revision so the poisoned entry is ignored.
+    await cacheInvalidateUser(ctx.permissionCache!, cacheUser);
+    const third = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/permissions/check', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          cookie: adminCookie,
+        },
+        body: JSON.stringify({ permission: PERMISSION_ADMIN_ONLY }),
+      }),
+    );
+    expect(third.status).toBe(200);
+    expect(await third.json()).toEqual({
+      allowed: true,
       permission: PERMISSION_ADMIN_ONLY,
     });
   });

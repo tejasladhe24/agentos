@@ -70,7 +70,14 @@ const server = Bun.serve({
   port,
   async fetch(request) {
     return handleAiRequest(
-      { models, gatewayUrl, resolveModels, handleIntegrations, recordUsage },
+      {
+        models,
+        gatewayUrl,
+        resolveModels,
+        handleIntegrations,
+        recordUsage,
+        checkPermission,
+      },
       request,
     );
   },

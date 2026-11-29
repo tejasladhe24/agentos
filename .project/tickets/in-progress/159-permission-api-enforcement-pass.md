@@ -1,6 +1,6 @@
 # 159 — Permission API enforcement pass
 
-**Status:** todo  
+**Status:** in-progress  
 **Epic:** [154](./154-epic-canonical-rbac-permission-groups.md)
 
 ## Goal
@@ -29,10 +29,10 @@ Make **effective permissions** (fixed role defaults ∪ permission groups) the s
 
 ## Done when
 
-- [ ] Sensitive builtin routes covered and tested
-- [ ] `/permissions/check` reflects groups for the same strings routes use
-- [ ] Docs: FDE checklist “declare in meta + requirePermissions + `<Can>`”
-- [ ] `bun run ci` green
+- [x] Sensitive builtin routes covered and tested
+- [x] `/permissions/check` reflects groups for the same strings routes use
+- [x] Docs: FDE checklist “declare in meta + requirePermissions + `<Can>`”
+- [x] `bun run ci` green
 
 ## Verify
 

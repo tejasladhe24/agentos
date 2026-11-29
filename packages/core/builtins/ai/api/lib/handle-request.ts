@@ -13,6 +13,7 @@ import {
   requireEmbeddingModel,
   requireImageModel,
 } from './ai-errors';
+import { PERMISSION_AI_USE } from './constants';
 import type { AiModels } from './create-model';
 import type { FetchLike } from './fetch-like';
 import {
@@ -30,6 +31,8 @@ import {
 
 export const AI_SOURCE_HEADER = 'x-agentos-ai-source';
 
+export type AiPermissionResult = 'ok' | 'unauthenticated' | 'denied';
+
 export type AiHandlerContext = {
   /** Platform (env) models; also the fallback when no resolver is set. */
   models: AiModels;
@@ -40,6 +43,14 @@ export type AiHandlerContext = {
   /** `/integrations/*` and related routes; `null` → not handled. */
   handleIntegrations?: (request: Request) => Promise<Response | null>;
   recordUsage?: AiUsageRecorder;
+  /**
+   * Gate inference (`/generate-text`, `/chat`, …) with `ai.use`.
+   * Peer/header callers that skip RBAC should inject a check that returns `ok`.
+   */
+  checkPermission?: (
+    request: Request,
+    permission: string,
+  ) => Promise<AiPermissionResult>;
 };
 
 function json(data: unknown, init: ResponseInit = {}): Response {
@@ -152,6 +163,16 @@ export async function handleAiRequest(
   const operation = OPERATIONS[path];
   if (method !== 'POST' || !operation) {
     return json({ error: 'not found' }, { status: 404 });
+  }
+
+  if (ctx.checkPermission) {
+    const result = await ctx.checkPermission(request, PERMISSION_AI_USE);
+    if (result === 'unauthenticated') {
+      return json({ error: 'unauthenticated' }, { status: 401 });
+    }
+    if (result === 'denied') {
+      return json({ error: 'forbidden' }, { status: 403 });
+    }
   }
 
   let resolved: ResolvedAiModels = {

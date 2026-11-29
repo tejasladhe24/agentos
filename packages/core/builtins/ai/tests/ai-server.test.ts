@@ -30,6 +30,37 @@ describe('builtin ai server', () => {
     expect(body.text).toContain('hello');
   });
 
+  test('generate-text with checkPermission denied → 403 (ticket 159)', async () => {
+    const denied = await handleAiRequest(
+      {
+        models,
+        gatewayUrl,
+        checkPermission: async () => 'denied',
+      },
+      new Request('http://127.0.0.1:6113/generate-text', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ prompt: 'hello' }),
+      }),
+    );
+    expect(denied.status).toBe(403);
+
+    const allowed = await handleAiRequest(
+      {
+        models,
+        gatewayUrl,
+        checkPermission: async (_req, permission) =>
+          permission === 'ai.use' ? 'ok' : 'denied',
+      },
+      new Request('http://127.0.0.1:6113/generate-text', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ prompt: 'hello' }),
+      }),
+    );
+    expect(allowed.status).toBe(200);
+  });
+
   test('generate-text with schema returns structured object', async () => {
     const res = await handleAiRequest(
       { models, gatewayUrl },

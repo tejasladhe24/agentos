@@ -562,4 +562,62 @@ describe('builtin files server', () => {
     expect(binNames).toContain('a.txt');
     expect(binNames).toContain('b.txt');
   });
+
+  test('session caller: files.read can GET but not PUT (ticket 159)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'agentos-files-rbac-'));
+    const store = await createBlobStore(root);
+    const allowed = new Set(['files.read']);
+    const ctx: FilesContext = {
+      store,
+      index: createMemoryObjectIndex(),
+      settings: createMemoryOrgSettingsStore(),
+      resolveOrg: async () => ({
+        ok: true,
+        orgId: TEST_ORG,
+        via: 'session',
+        userId: 'user-1',
+      }),
+      checkPermission: async (_req, permission) =>
+        allowed.has(permission) ? 'ok' : 'denied',
+    };
+
+    const seed = await handleFilesRequest(
+      {
+        ...ctx,
+        resolveOrg: async () => ({ ok: true, orgId: TEST_ORG, via: 'header' }),
+        checkPermission: async () => 'ok',
+      },
+      orgRequest('http://127.0.0.1:6116/blobs/note.txt', {
+        method: 'PUT',
+        body: 'seed',
+      }),
+    );
+    expect(seed.status).toBe(200);
+
+    const get = await handleFilesRequest(
+      ctx,
+      new Request('http://127.0.0.1:6116/blobs/note.txt'),
+    );
+    expect(get.status).toBe(200);
+    expect(await get.text()).toBe('seed');
+
+    const put = await handleFilesRequest(
+      ctx,
+      new Request('http://127.0.0.1:6116/blobs/note.txt', {
+        method: 'PUT',
+        body: 'nope',
+      }),
+    );
+    expect(put.status).toBe(403);
+
+    allowed.add('files.write');
+    const putOk = await handleFilesRequest(
+      ctx,
+      new Request('http://127.0.0.1:6116/blobs/note.txt', {
+        method: 'PUT',
+        body: 'ok',
+      }),
+    );
+    expect(putOk.status).toBe(200);
+  });
 });
