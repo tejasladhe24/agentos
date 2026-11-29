@@ -6,7 +6,11 @@ import {
   type AppRouterConfig,
   type SessionFetcher,
 } from '@agentos/core/shell/components';
-import { useShellStore } from '@agentos/core/shell/lib';
+import {
+  BackendUnavailableError,
+  resetBackendReadyCache,
+  useShellStore,
+} from '@agentos/core/shell/lib';
 import type { RegistryModel } from '@agentos/core/vite/lib/types';
 
 const testConfig: AppRouterConfig = {
@@ -58,6 +62,7 @@ async function renderAt(
   path: string,
   options: {
     fetchSession?: SessionFetcher;
+    waitForBackend?: () => Promise<void>;
     publicRoutes?: Parameters<typeof createAppRouter>[0] extends infer O
       ? O extends { publicRoutes?: infer P }
         ? P
@@ -72,6 +77,8 @@ async function renderAt(
     publicRoutes: options.publicRoutes,
     initialPathname: path,
     fetchSession: options.fetchSession ?? signedOut,
+    // Skip real /healthz polling in unit tests unless a test overrides it.
+    waitForBackend: options.waitForBackend ?? (async () => {}),
   });
   // bun has no `document`, so TanStack defaults to server mode where
   // `navigate()` is a no-op and redirects are not followed. Run in client
@@ -92,6 +99,7 @@ async function renderAt(
 
 describe('AppRouter route table', () => {
   beforeEach(() => {
+    resetBackendReadyCache();
     useShellStore.setState({
       activeView: 'home',
       settingsKey: null,
@@ -365,6 +373,53 @@ describe('AppRouter route table', () => {
     test('reserved search values are never JSON-coerced', async () => {
       const { router } = await renderAt('/reset-password?token=1e5');
       expect(router.state.location.searchStr).toBe('?token=1e5');
+    });
+  });
+
+  describe('backend health wait', () => {
+    test('waits for backend before fetching the session', async () => {
+      const order: string[] = [];
+      const waitForBackend = async () => {
+        order.push('wait');
+      };
+      const fetchSession: SessionFetcher = async () => {
+        order.push('session');
+        return { roles: ['admin'] };
+      };
+
+      await renderAt('/', { waitForBackend, fetchSession });
+      expect(order).toEqual(['wait', 'session']);
+    });
+
+    test('shows the unavailable page when health never succeeds', async () => {
+      const { html, router } = await renderAt('/ext/crm', {
+        waitForBackend: async () => {
+          throw new BackendUnavailableError('still cold');
+        },
+        fetchSession: signedIn,
+      });
+
+      expect(router.state.location.pathname).toBe('/ext/crm');
+      expect(html).toContain('data-agentos-backend-unavailable');
+      expect(html).toContain('Backend unavailable');
+      expect(html).not.toContain('data-agentos-shell');
+    });
+
+    test('does not call session fetch when health fails', async () => {
+      let sessionCalls = 0;
+      const fetchSession: SessionFetcher = async () => {
+        sessionCalls += 1;
+        return { roles: ['admin'] };
+      };
+
+      await renderAt('/', {
+        waitForBackend: async () => {
+          throw new BackendUnavailableError('still cold');
+        },
+        fetchSession,
+      });
+
+      expect(sessionCalls).toBe(0);
     });
   });
 });

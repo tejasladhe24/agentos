@@ -18,8 +18,10 @@ import { registry as virtualRegistry } from 'virtual:agentos-registry';
 import type { RegistryModel } from '@agentos/core/vite/lib/types';
 import {
   applyBranding,
+  BackendUnavailableError,
   collectPublicExtensionRoutes,
   createRouteStoreSync,
+  ensureBackendReady,
   fetchAuthSession,
   isAdminRoles,
   loginPathWithNext,
@@ -32,6 +34,7 @@ import {
   type PublicAuthRoute,
   type PublicExtensionRoute,
 } from '@agentos/core/shell/lib';
+import { BackendUnavailablePage } from '../auth/backend-unavailable-page';
 import { ForgotPasswordPage } from '../auth/forgot-password-page';
 import { LoginPage } from '../auth/login-page';
 import { NotFoundPage } from '../auth/not-found-page';
@@ -78,6 +81,11 @@ export type CreateAppRouterOptions = {
   initialPathname?: string;
   /** Override the session lookup (tests). Defaults to `fetchAuthSession`. */
   fetchSession?: SessionFetcher;
+  /**
+   * Override backend health wait (tests). Defaults to `ensureBackendReady`
+   * (polls `/healthz` + auth `/health` every 2s, up to 10 attempts).
+   */
+  waitForBackend?: () => Promise<void>;
 };
 
 export type AppRouterProps = CreateAppRouterOptions;
@@ -188,6 +196,7 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   const registry: RegistryModel = options.registry ?? virtualRegistry;
   const publicRoutes = resolvePublicRoutes(options.publicRoutes, registry);
   const fetchSession: SessionFetcher = options.fetchSession ?? fetchAuthSession;
+  const waitForBackend = options.waitForBackend ?? ensureBackendReady;
   const branding = {
     appName: config.branding.appName,
     logoUrl: config.branding.logoUrl,
@@ -201,6 +210,17 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   // Align the store with the URL before the first render (no wrong-view flash).
   const sync = createRouteStoreSync(history);
   sync.bootstrap();
+
+  /** Returns false when health never came up (caller shows unavailable UI). */
+  async function tryBackendReady(): Promise<boolean> {
+    try {
+      await waitForBackend();
+      return true;
+    } catch (error) {
+      if (error instanceof BackendUnavailableError) return false;
+      return false;
+    }
+  }
 
   async function requireSession(nextHref: string): Promise<void> {
     const store = useShellStore.getState();
@@ -225,7 +245,13 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   });
 
   function ShellLayout() {
-    useEffect(() => sync.start(), []);
+    const { backendUnavailable } = shellRoute.useRouteContext();
+    useEffect(() => {
+      if (!backendUnavailable) sync.start();
+    }, [backendUnavailable]);
+    if (backendUnavailable) {
+      return <BackendUnavailablePage branding={branding} />;
+    }
     return (
       <>
         <ShellRoot
@@ -242,8 +268,15 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
     getParentRoute: () => rootRoute,
     id: '_shell',
     beforeLoad: async ({ location }) => {
+      // Cloudflare cold start: wait under "Checking session…" before /session.
+      // Return context instead of throwing so pending children do not mask the UI.
+      if (useShellStore.getState().sessionRoles === null) {
+        const ready = await tryBackendReady();
+        if (!ready) return { backendUnavailable: true as const };
+      }
       await requireSession(location.href);
       sync.applyLocation();
+      return { backendUnavailable: false as const };
     },
     pendingComponent: () => <LoadingScreen label="Checking session…" />,
     component: ShellLayout,
@@ -274,7 +307,8 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   const extensionsRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: 'extensions',
-    beforeLoad: () => {
+    beforeLoad: ({ context }) => {
+      if (context.backendUnavailable) return;
       if (!isAdminRoles(useShellStore.getState().sessionRoles)) {
         throw redirect({ href: '/' });
       }
@@ -286,7 +320,8 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   const extensionRoute = createRoute({
     getParentRoute: () => shellRoute,
     path: 'ext/$extensionId',
-    beforeLoad: ({ params }) => {
+    beforeLoad: ({ context, params }) => {
+      if (context.backendUnavailable) return;
       const id = params.extensionId;
       // Home / Settings / Extensions have canonical paths of their own.
       if (id === 'home') throw redirect({ href: '/' });
@@ -300,13 +335,15 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
   });
 
   function publicAuthRoute(route: PublicAuthRoute) {
-    return createRoute({
+    const authRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: `/${route}`,
       beforeLoad: async () => {
         if (matchPublicAuthRoute(`/${route}`, config.auth) === null) {
           throw notFound();
         }
+        const ready = await tryBackendReady();
+        if (!ready) return { backendUnavailable: true as const };
         let session: Awaited<ReturnType<SessionFetcher>> = null;
         try {
           session = await fetchSession();
@@ -317,10 +354,18 @@ export function createAppRouter(options: CreateAppRouterOptions = {}) {
           useShellStore.getState().setSessionRoles(session.roles);
           throw redirect({ href: config.auth.afterSignInPath });
         }
+        return { backendUnavailable: false as const };
       },
       pendingComponent: () => <LoadingScreen label="Loading…" />,
-      component: () => <PublicAuthPage route={route} config={config} />,
+      component: function PublicAuthOrUnavailable() {
+        const { backendUnavailable } = authRoute.useRouteContext();
+        if (backendUnavailable) {
+          return <BackendUnavailablePage branding={branding} />;
+        }
+        return <PublicAuthPage route={route} config={config} />;
+      },
     });
+    return authRoute;
   }
 
   function PublicPortal() {
