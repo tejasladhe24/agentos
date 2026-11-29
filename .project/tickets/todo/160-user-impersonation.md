@@ -7,10 +7,10 @@
 
 Let authorized admins **impersonate** a concrete user: the session acts **as the target** — same org membership, same permission groups, same UI — not merely switching the actor’s active org (`enter_org`).
 
-| Actor | May impersonate |
-| --- | --- |
-| `system_admin` | Any `org_admin` or `org_member` in any org |
-| `org_admin` | Only `org_member`s who belong to **their** org (active / membership org) |
+| Actor          | May impersonate                                                          |
+| -------------- | ------------------------------------------------------------------------ |
+| `system_admin` | Any `org_admin` or `org_member` in any org                               |
+| `org_admin`    | Only `org_member`s who belong to **their** org (active / membership org) |
 
 ## Depends on
 

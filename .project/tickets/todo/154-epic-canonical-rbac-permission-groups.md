@@ -13,12 +13,12 @@ Portfolio apps (TrustDesk, CloseDesk, …) must **not** invent membership roles.
 
 Today roles mix three concerns:
 
-| Kind | Examples today | Target |
-| --- | --- | --- |
-| System | `operator`, `admin` | `system_admin` |
-| Org | `org_admin`, `member`, `viewer` | `org_admin`, `org_member` |
-| Portfolio / product | `reviewer`, `sales` | permission groups |
-| Public links | `external_viewer` | keep as **token claim**, not membership |
+| Kind                | Examples today                  | Target                                  |
+| ------------------- | ------------------------------- | --------------------------------------- |
+| System              | `operator`, `admin`             | `system_admin`                          |
+| Org                 | `org_admin`, `member`, `viewer` | `org_admin`, `org_member`               |
+| Portfolio / product | `reviewer`, `sales`             | permission groups                       |
+| Public links        | `external_viewer`               | keep as **token claim**, not membership |
 
 Permission strings (`files.read`, …) and `requirePermissions` / `auth.can` already exist, but:
 
@@ -46,14 +46,14 @@ Permission strings (`files.read`, …) and `requirePermissions` / `auth.can` alr
 
 ## Child tickets (do in order)
 
-| # | Ticket | Delivers |
-| --- | --- | --- |
-| **155** | Fixed system/org roles | Collapse catalog; migrate seeds/memberships/session |
+| #       | Ticket                        | Delivers                                              |
+| ------- | ----------------------------- | ----------------------------------------------------- |
+| **155** | Fixed system/org roles        | Collapse catalog; migrate seeds/memberships/session   |
 | **156** | Extension permission catalogs | `meta.json` resource/actions + aggregated catalog API |
-| **157** | Per-org permission groups | Store, assign, resolve effective permissions |
-| **158** | Policy editor + `<Can>` UI | Catalog-driven editor; UI boundary component |
-| **159** | API enforcement pass | Wire groups into checks; cover sensitive routes |
-| **160** | User impersonation | Act-as-user for `system_admin` + scoped `org_admin` |
+| **157** | Per-org permission groups     | Store, assign, resolve effective permissions          |
+| **158** | Policy editor + `<Can>` UI    | Catalog-driven editor; UI boundary component          |
+| **159** | API enforcement pass          | Wire groups into checks; cover sensitive routes       |
+| **160** | User impersonation            | Act-as-user for `system_admin` + scoped `org_admin`   |
 
 ## Depends on
 

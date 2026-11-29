@@ -30,6 +30,7 @@ Add **org-scoped permission groups**: named sets of permission rules (from the e
    ```
 
    `system_admin` / `org_admin` keep broad defaults (`*` or admin grant set); groups primarily specialize `org_member`.
+
 4. **Audit** — group create/update/delete and membership changes.
 5. **SSO hook** — optional later mapping of IdP groups → permission group ids (document; implement if cheap).
 
