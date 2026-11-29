@@ -157,7 +157,7 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 
 `GET /session` includes `orgId`, `orgs: { id, name, role }[]`, and `isSystemAdmin` (deprecated alias `isOperator`). Kit: `requireOrg()` / `requireSystemAdmin()` (alias `requireOperator`) from `@agentos/core/api/auth`.
 
-**Fixed roles (ticket 155):** `system_admin` (deployment-wide `user_roles`), `org_admin`, `org_member` (org membership). Public-link claim `external_viewer` is a **token purpose**, not membership. Legacy rows migrate on boot (`operator`/`admin` → `system_admin`; `owner`/`admin` → `org_admin`; `member`/`viewer`/`reviewer`/`sales` → `org_member`). SSO IdP claims must map to these fixed roles (optional permission-group ids land in ticket 157).
+**Fixed roles (ticket 155):** `system_admin` (deployment-wide `user_roles`), `org_admin`, `org_member` (org membership). Public-link claim `external_viewer` is a **token purpose**, not membership. Legacy rows migrate on boot (`operator`/`admin` → `system_admin`; `owner`/`admin` → `org_admin`; `member`/`viewer`/`reviewer`/`sales` → `org_member`). SSO IdP claims must map to these fixed roles; optional permission-group ids via connection `roleMappingJson` (ticket 157).
 
 **Role admin APIs** (require `org_admin` + `orgAdminCan` capability, or `system_admin`; permission `auth.roles.manage` is seeded on `system_admin` / `org_admin`):
 
@@ -170,7 +170,23 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 | `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets    |
 | `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants for a role          |
 
-Permission checks resolve **active org membership role** plus global `user_roles`. Seeded role defaults: `system_admin` / `org_admin` → `*`; `org_member` → baseline reads (`auth.session.read`, `files.read`, `audit.read`, `email.read`, `email.send`); `external_viewer` → `auth.session.read` (token claim only). Product access beyond that belongs in permission groups (epic 154), not new membership roles.
+**Permission groups (ticket 157)** — org-scoped named rule sets (product/app access). Mutating APIs require `system_admin` or `org_admin` with `orgAdminCan` including `roles` (and `auth.roles.manage`). Group create/update/delete and membership changes are audited.
+
+| Method   | Path                                                  | Role                                                       |
+| -------- | ----------------------------------------------------- | ---------------------------------------------------------- |
+| `GET`    | `/api/ext/auth/permission-groups`                     | List groups for the active org                             |
+| `POST`   | `/api/ext/auth/permission-groups`                     | `{ name, description?, permissions? }` — create            |
+| `GET`    | `/api/ext/auth/permission-groups/:id`                 | Group + rules + member user ids                            |
+| `PATCH`  | `/api/ext/auth/permission-groups/:id`                 | `{ name?, description? }`                                  |
+| `DELETE` | `/api/ext/auth/permission-groups/:id`                 | Delete group, rules, and memberships                       |
+| `PUT`    | `/api/ext/auth/permission-groups/:id/permissions`     | `{ permissions: string[] }` — replace rules                |
+| `POST`   | `/api/ext/auth/permission-groups/:id/members`         | `{ userId }` — assign (must be org member)                 |
+| `DELETE` | `/api/ext/auth/permission-groups/:id/members/:userId` | Unassign                                                   |
+| `GET`    | `/api/ext/auth/permissions/effective`                 | Effective permission list for self (`?userId=` for admins) |
+
+`POST /permissions/check` resolves **role defaults ∪ permission-group grants** for the active org. Seeded role defaults: `system_admin` / `org_admin` → `*`; `org_member` → baseline reads (`auth.session.read`, `files.read`, `audit.read`, `email.read`, `email.send`); `external_viewer` → `auth.session.read` (token claim only). Extra product grants come from permission groups, not new membership roles.
+
+**SSO → groups:** store optional ids on the org SSO connection as `roleMappingJson`: `{ "permissionGroupIds": ["pg_…"] }`. On IdP provision into that org, auth assigns those groups when they belong to the org.
 
 **db-store isolation**
 

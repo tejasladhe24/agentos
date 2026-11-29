@@ -34,6 +34,11 @@ import {
   ensureOrgSchema,
 } from './org-store';
 import {
+  assignSsoPermissionGroups,
+  ensurePermissionGroupsSchema,
+  parseSsoPermissionGroupIds,
+} from './permission-groups-store';
+import {
   ensureRbacSchema,
   migrateLegacyRoles,
   seedRolePermissions,
@@ -236,6 +241,14 @@ export async function createAuth(
           user.id,
           connection?.defaultRole ?? ORG_ROLE_MEMBER,
         );
+        // Optional IdP → permission group ids via roleMappingJson
+        // `{ "permissionGroupIds": ["pg_…"] }` (ticket 157).
+        const groupIds = parseSsoPermissionGroupIds(
+          connection?.roleMappingJson,
+        );
+        if (groupIds.length > 0) {
+          await assignSsoPermissionGroups(db, mapped.orgId, user.id, groupIds);
+        }
       } else {
         await ensureDemoOrgMembership(db, user.id, undefined, ORG_ROLE_MEMBER);
       }
@@ -326,6 +339,7 @@ export async function createAuth(
   await ensureRbacSchema(db);
   await ensureOrgSchema(db);
   await ensureOrgSsoSchema(db);
+  await ensurePermissionGroupsSchema(db);
   await migrateLegacyRoles(db);
   await seedRolePermissions(db);
 

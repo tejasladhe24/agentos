@@ -1,6 +1,6 @@
 # 157 — Per-org permission groups
 
-**Status:** todo  
+**Status:** in-progress  
 **Epic:** [154](./154-epic-canonical-rbac-permission-groups.md)
 
 ## Goal
@@ -42,12 +42,12 @@ Add **org-scoped permission groups**: named sets of permission rules (from the e
 
 ## Done when
 
-- [ ] Tables + APIs + resolution wired into `/permissions/check`
-- [ ] Assigning a group changes `allowed` for that user without changing membership role
-- [ ] Non-admins cannot mutate groups
-- [ ] Tests: two users same role different groups → different checks
-- [ ] Docs updated
-- [ ] `bun run ci` green
+- [x] Tables + APIs + resolution wired into `/permissions/check`
+- [x] Assigning a group changes `allowed` for that user without changing membership role
+- [x] Non-admins cannot mutate groups
+- [x] Tests: two users same role different groups → different checks
+- [x] Docs updated
+- [x] `bun run ci` green
 
 ## Verify
 

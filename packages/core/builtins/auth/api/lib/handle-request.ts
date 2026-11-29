@@ -1,6 +1,18 @@
 import type { AuthContext } from './create-auth';
 import { json } from './http';
 import {
+  handleAddPermissionGroupMember,
+  handleDeletePermissionGroup,
+  handleGetPermissionGroup,
+  handleRemovePermissionGroupMember,
+  handleSetPermissionGroupRules,
+  handleUpdatePermissionGroup,
+  matchPermissionGroupMemberPath,
+  matchPermissionGroupMembersPath,
+  matchPermissionGroupPath,
+  matchPermissionGroupPermissionsPath,
+} from './permission-groups-routes';
+import {
   AUTH_EXACT_ROUTES,
   handleDeleteOrg,
   handleDeleteOrgSsoConnection,
@@ -55,6 +67,25 @@ export async function handleAuthRequest(
 
   if (method === 'DELETE' && matchRolePath(path)) {
     return handleDeleteRole(ctx, request, path);
+  }
+
+  if (method === 'GET' && matchPermissionGroupPath(path)) {
+    return handleGetPermissionGroup(ctx, request, path);
+  }
+  if (method === 'PATCH' && matchPermissionGroupPath(path)) {
+    return handleUpdatePermissionGroup(ctx, request, path);
+  }
+  if (method === 'DELETE' && matchPermissionGroupPath(path)) {
+    return handleDeletePermissionGroup(ctx, request, path);
+  }
+  if (method === 'PUT' && matchPermissionGroupPermissionsPath(path)) {
+    return handleSetPermissionGroupRules(ctx, request, path);
+  }
+  if (method === 'POST' && matchPermissionGroupMembersPath(path)) {
+    return handleAddPermissionGroupMember(ctx, request, path);
+  }
+  if (method === 'DELETE' && matchPermissionGroupMemberPath(path)) {
+    return handleRemovePermissionGroupMember(ctx, request, path);
   }
 
   if (method === 'PATCH' && matchOrgIdPath(path)) {

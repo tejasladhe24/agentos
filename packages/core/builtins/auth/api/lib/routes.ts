@@ -62,6 +62,12 @@ import {
 import { cacheGetAllowed, cacheSetAllowed } from './permission-cache';
 import { loadPermissionCatalog } from './permission-catalog';
 import {
+  handleCreatePermissionGroup,
+  handleEffectivePermissions,
+  handleListPermissionGroups,
+} from './permission-groups-routes';
+import { removeUserFromAllPermissionGroups } from './permission-groups-store';
+import {
   deleteRole,
   listRolePermissions,
   listRoles,
@@ -1244,6 +1250,7 @@ export async function handleRemoveOrgMember(
   }
 
   await removeOrgMember(ctx.db, gate.orgId, userId);
+  await removeUserFromAllPermissionGroups(ctx.db, gate.orgId, userId);
   await (ctx.onMemberRemoved ?? purgeRemovedMember)({
     orgId: gate.orgId,
     userId,
@@ -1812,6 +1819,21 @@ export const AUTH_EXACT_ROUTES: ReadonlyArray<{
     method: 'GET',
     path: '/permission-catalog',
     handle: (c, r) => handlePermissionCatalog(c, r),
+  },
+  {
+    method: 'GET',
+    path: '/permission-groups',
+    handle: (c, r) => handleListPermissionGroups(c, r),
+  },
+  {
+    method: 'POST',
+    path: '/permission-groups',
+    handle: (c, r) => handleCreatePermissionGroup(c, r),
+  },
+  {
+    method: 'GET',
+    path: '/permissions/effective',
+    handle: (c, r) => handleEffectivePermissions(c, r),
   },
   {
     method: 'GET',

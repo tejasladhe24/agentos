@@ -216,7 +216,7 @@ export async function listRolesForUser(
 }
 
 /** True when any of the user's roles grants `permission` or `*`. */
-export async function userHasPermission(
+export async function roleGrantsPermission(
   db: AuthDb,
   userId: string,
   permission: string,
@@ -236,6 +236,69 @@ export async function userHasPermission(
     [roles, permission, PERMISSION_ALL],
   );
   return (result.rowCount ?? 0) > 0;
+}
+
+/**
+ * Effective permission check (ticket 157):
+ * role defaults ∪ permission-group grants for the active org.
+ */
+export async function userHasPermission(
+  db: AuthDb,
+  userId: string,
+  permission: string,
+  orgId?: string | null,
+): Promise<boolean> {
+  if (await roleGrantsPermission(db, userId, permission, orgId)) {
+    return true;
+  }
+  if (!orgId) return false;
+  const result = await db.client.query(
+    `SELECT 1 AS ok
+     FROM permission_group_members m
+     JOIN permission_group_rules r ON r.group_id = m.group_id
+     JOIN permission_groups g ON g.id = m.group_id
+     WHERE m.user_id = $1
+       AND g.org_id = $2
+       AND (r.permission = $3 OR r.permission = $4)
+     LIMIT 1`,
+    [userId, orgId, permission, PERMISSION_ALL],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+/**
+ * Union of role-default permissions and org group grants for a user.
+ * When a role grants `*`, the list includes `*` (callers treat that as all).
+ */
+export async function listEffectivePermissions(
+  db: AuthDb,
+  userId: string,
+  orgId?: string | null,
+): Promise<string[]> {
+  const roles = await listRolesForUser(db, userId, orgId);
+  const granted = new Set<string>();
+  if (roles.length > 0) {
+    const result = await db.client.query<{ permission: string }>(
+      `SELECT DISTINCT permission FROM role_permissions
+       WHERE role = ANY($1::text[])
+       ORDER BY permission ASC`,
+      [roles],
+    );
+    for (const row of result.rows) granted.add(row.permission);
+  }
+  if (orgId) {
+    const groupResult = await db.client.query<{ permission: string }>(
+      `SELECT DISTINCT r.permission
+       FROM permission_group_members m
+       JOIN permission_group_rules r ON r.group_id = m.group_id
+       JOIN permission_groups g ON g.id = m.group_id
+       WHERE m.user_id = $1 AND g.org_id = $2
+       ORDER BY r.permission ASC`,
+      [userId, orgId],
+    );
+    for (const row of groupResult.rows) granted.add(row.permission);
+  }
+  return [...granted].sort();
 }
 
 /** List the role → permission catalog (all rows). */
