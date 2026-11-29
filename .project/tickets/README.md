@@ -166,8 +166,9 @@ Agents must never promote tickets to `done/` themselves.
 146. UI and code consistency cleanup (tech debt audit)
 147. Auth: email verification for email/password sign-up
 148. Storage: remove SQLite defaults and use Postgres only
+149. Deployed email/SMS: forward provider env to the container and fail closed without a provider
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**121**, **123**–**126**, **140**–**146**. `in-progress/` — **136**–**139**, **147** (merged to `dev`; pending reconciliation), **148**.
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**121**, **123**–**126**, **140**–**146**. `in-progress/` — **136**–**139**, **147** (merged to `dev`; pending reconciliation), **148**, **149**.
 
 **Event bus / tech debt (audit):** **141** first (events auth), then **142** (Shell-brokered bus) → **143** (drop `BroadcastChannel`) and **144** (drop direct cross-extension calls). **145** (performance) can start after **142**. **146** (consistency) after **143** and **144** to avoid file-move conflicts.
 

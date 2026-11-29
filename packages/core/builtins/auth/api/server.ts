@@ -1,5 +1,9 @@
 import { CACHE_STORE_PORT } from '@agentos/core/builtins/cache-store/api/lib/constants';
-import { createProviders } from '@agentos/core/builtins/notifications/api/lib/providers/create-providers';
+import {
+  createProviders,
+  isProductionRuntime,
+  isUnconfiguredProvider,
+} from '@agentos/core/builtins/notifications/api/lib/providers/create-providers';
 import { keys as notificationsKeys } from '@agentos/core/builtins/notifications/env';
 import { keys } from './env';
 import { AUTH_PORT } from './lib/constants';
@@ -12,6 +16,7 @@ const env = keys();
 // Going through `POST /notify` would need an org or session, so call the provider directly.
 const notifications = notificationsKeys();
 const authEmail = createProviders({
+  production: isProductionRuntime(),
   emailProvider: notifications.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER,
   emailApiKey: notifications.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY,
   emailFrom: notifications.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM,
@@ -36,6 +41,7 @@ const ctx = await createAuth({
   baseURL: env.AGENT_OS_EXT_AUTH_BASE_URL,
   appOrigin: Bun.env.AGENT_OS_GLOBAL_APP_ORIGIN,
   seedDemoUsers,
+  emailConfigured: !isUnconfiguredProvider(authEmail),
   sendEmail: async (message) => {
     const result = await authEmail.send({
       to: message.to,

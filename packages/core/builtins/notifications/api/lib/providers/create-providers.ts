@@ -2,9 +2,14 @@ import { createCloudflareEmailProvider } from './cloudflare';
 import { createLogProvider } from './log';
 import { createResendProvider } from './resend';
 import { createTwilioProvider } from './twilio';
-import type { ChannelProvider } from './types';
+import type { ChannelProvider, SendResult } from './types';
 
 export type ProviderEnv = {
+  /**
+   * Production process (`AGENT_OS_GLOBAL_NODE_ENV` or `NODE_ENV`). When true,
+   * an unset or `log` email/SMS provider fails sends instead of logging them.
+   */
+  production?: boolean;
   emailProvider?: string;
   emailApiKey?: string;
   emailFrom?: string;
@@ -21,6 +26,28 @@ export type NotificationProviders = {
   email: ChannelProvider;
   sms: ChannelProvider;
 };
+
+/**
+ * Stands in for an unset `log` provider in production. Sending fails with the
+ * env keys to set, so a missing provider is visible on the delivery record
+ * instead of reported as `sent`.
+ */
+export function createUnconfiguredProvider(
+  channel: 'email' | 'sms',
+): ChannelProvider {
+  const name = `unconfigured:${channel}`;
+  const keys =
+    channel === 'email'
+      ? 'AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER (resend or cloudflare), AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY, AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM'
+      : 'AGENT_OS_EXT_NOTIFICATIONS_SMS_PROVIDER (twilio), AGENT_OS_EXT_NOTIFICATIONS_SMS_ACCOUNT_SID, AGENT_OS_EXT_NOTIFICATIONS_SMS_AUTH_TOKEN, AGENT_OS_EXT_NOTIFICATIONS_SMS_FROM';
+  const error = `${channel} provider is not configured in production. Set ${keys}.`;
+  return {
+    name,
+    async send(): Promise<SendResult> {
+      return { ok: false, provider: name, error };
+    },
+  };
+}
 
 function createEmailProvider(env: ProviderEnv): ChannelProvider {
   const emailName = (env.emailProvider ?? 'log').toLowerCase();
@@ -39,10 +66,27 @@ function createEmailProvider(env: ProviderEnv): ChannelProvider {
       fetchImpl: env.fetchImpl,
     });
   }
-  return createLogProvider('email');
+  return env.production
+    ? createUnconfiguredProvider('email')
+    : createLogProvider('email');
 }
 
-/** Resolve email/SMS adapters from env (default: log sinks). */
+/** True for the production stand-in returned when no email/SMS provider is set. */
+export function isUnconfiguredProvider(provider: ChannelProvider): boolean {
+  return provider.name.startsWith('unconfigured:');
+}
+
+/** True when AgentOS or the host marks the process as production. */
+export function isProductionRuntime(
+  env: Record<string, string | undefined> = Bun.env,
+): boolean {
+  return (
+    env.AGENT_OS_GLOBAL_NODE_ENV === 'production' ||
+    env.NODE_ENV === 'production'
+  );
+}
+
+/** Resolve email/SMS adapters from env (default: log sinks outside production). */
 export function createProviders(env: ProviderEnv = {}): NotificationProviders {
   const smsName = (env.smsProvider ?? 'log').toLowerCase();
 
@@ -56,7 +100,9 @@ export function createProviders(env: ProviderEnv = {}): NotificationProviders {
           from: env.smsFrom ?? '',
           fetchImpl: env.fetchImpl,
         })
-      : createLogProvider('sms');
+      : env.production
+        ? createUnconfiguredProvider('sms')
+        : createLogProvider('sms');
 
   return { email, sms };
 }

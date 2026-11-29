@@ -39,6 +39,20 @@ interface Env {
   AGENT_OS_EXT_AI_ZERO_DATA_RETENTION?: string;
   AGENT_OS_EXT_AI_GATEWAY_URL?: string;
 
+  /** Outbound email (verification, reset, notify). `resend` or `cloudflare`; unset fails sends in production. */
+  AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER?: string;
+  /** Resend API key, or Cloudflare API token (Email Sending Write). Prefer secret. */
+  AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY?: string;
+  AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM?: string;
+  /** Cloudflare account id — required when EMAIL_PROVIDER=cloudflare. */
+  AGENT_OS_EXT_NOTIFICATIONS_EMAIL_ACCOUNT_ID?: string;
+  /** `twilio` for SMS; unset fails SMS sends in production. */
+  AGENT_OS_EXT_NOTIFICATIONS_SMS_PROVIDER?: string;
+  AGENT_OS_EXT_NOTIFICATIONS_SMS_ACCOUNT_SID?: string;
+  /** Twilio auth token. Prefer secret. */
+  AGENT_OS_EXT_NOTIFICATIONS_SMS_AUTH_TOKEN?: string;
+  AGENT_OS_EXT_NOTIFICATIONS_SMS_FROM?: string;
+
   /** `fixture` | `resend` | `cloudflare` (Email Routing via this Worker's `email()`). */
   AGENT_OS_EXT_INBOUND_EMAIL_PROVIDER?: string;
   /** HMAC secret shared by `email()` and the inbound-email builtin. Prefer secret. */

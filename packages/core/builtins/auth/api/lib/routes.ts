@@ -124,6 +124,24 @@ function headersWithAuthCookies(
 /** Better Auth error code for an unverified credential sign-in. */
 const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
 
+/**
+ * Returned before any account or token is created when no real email provider
+ * is configured. Without this, sign-up would succeed, the mail would never
+ * leave the server, and the account could not sign in.
+ */
+const EMAIL_DELIVERY_UNAVAILABLE = 'EMAIL_DELIVERY_UNAVAILABLE';
+
+function emailDeliveryUnavailable(): Response {
+  return json(
+    {
+      error:
+        'Email delivery is not configured on this server. Set AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER, _API_KEY, and _FROM, then try again.',
+      code: EMAIL_DELIVERY_UNAVAILABLE,
+    },
+    { status: 503 },
+  );
+}
+
 /** Read `code` from a Better Auth error body without consuming the response. */
 async function errorCodeOf(response: Response): Promise<string | undefined> {
   const body = (await response
@@ -425,6 +443,7 @@ export async function handleSignUp(
   if (!email || !password) {
     return json({ error: 'email and password required' }, { status: 400 });
   }
+  if (!ctx.emailConfigured) return emailDeliveryUnavailable();
 
   try {
     const response = await ctx.auth.api.signUpEmail({
@@ -563,6 +582,7 @@ export async function handleResendVerificationEmail(
   if (!email) {
     return json({ error: 'email required' }, { status: 400 });
   }
+  if (!ctx.emailConfigured) return emailDeliveryUnavailable();
   try {
     await ctx.auth.api.sendVerificationEmail({ body: { email } });
     return json({ ok: true });
@@ -584,6 +604,7 @@ export async function handleForgotPassword(
   if (!email) {
     return json({ error: 'email required' }, { status: 400 });
   }
+  if (!ctx.emailConfigured) return emailDeliveryUnavailable();
 
   try {
     await ctx.auth.api.requestPasswordReset({

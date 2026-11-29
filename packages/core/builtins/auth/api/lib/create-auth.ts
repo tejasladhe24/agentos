@@ -75,6 +75,12 @@ export type CreateAuthOptions = {
    * this to the notifications email provider. Default logs the message (dev).
    */
   sendEmail?: SendAuthEmail;
+  /**
+   * False when no real email provider is configured (production stand-in).
+   * Sign-up, resend, and reset are refused with `EMAIL_DELIVERY_UNAVAILABLE`
+   * instead of creating an account that can never verify. Default true.
+   */
+  emailConfigured?: boolean;
   /** Env bag for production / origin detection (defaults to `Bun.env`). */
   env?: Record<string, string | undefined>;
   /** Override SSO env (tests). Defaults to reading from `env`. */
@@ -91,6 +97,8 @@ export type AuthContext = {
   permissionCache?: PermissionCacheConfig;
   /** True when a defaultSSO OIDC provider was configured from env/options. */
   ssoConfigured: boolean;
+  /** False when no real email provider is configured (see `CreateAuthOptions`). */
+  emailConfigured: boolean;
   /**
    * Offboarding hook after `POST /orgs/members/remove` (tests override).
    * Default purges the user's user-owned secrets in that org (ticket 104).
@@ -296,5 +304,6 @@ export async function createAuth(
     close,
     permissionCache: options.permissionCache,
     ssoConfigured,
+    emailConfigured: options.emailConfigured ?? true,
   };
 }

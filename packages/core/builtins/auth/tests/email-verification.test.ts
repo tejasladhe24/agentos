@@ -317,3 +317,74 @@ describe('email verification backfill', () => {
     }
   });
 });
+
+describe('email delivery not configured (production stand-in)', () => {
+  let testDb: TestDatabase;
+  const sent: AuthEmailMessage[] = [];
+  let ctx: Awaited<ReturnType<typeof createAuth>>;
+
+  const post = (path: string, body: unknown) =>
+    handleAuthRequest(
+      ctx,
+      new Request(`${BASE}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase('auth_no_email');
+    ctx = await createAuth({
+      databaseUrl: testDb.url,
+      baseURL: BASE,
+      appOrigin: APP,
+      secret: 'test-secret-at-least-32-characters-long!!',
+      emailConfigured: false,
+      sendEmail: async (message) => {
+        sent.push(message);
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await ctx?.close();
+    await testDb?.drop();
+  });
+
+  test('sign-up is refused with 503 and creates no account', async () => {
+    const email = `no-mail-${Date.now()}@example.com`;
+    const res = await post('/sign-up', {
+      email,
+      password: 'password123',
+      name: 'No Mail',
+    });
+
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { code: string; error: string };
+    expect(body.code).toBe('EMAIL_DELIVERY_UNAVAILABLE');
+    expect(body.error).toContain('AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER');
+
+    const rows = await ctx.db.client.query(
+      `SELECT id FROM "user" WHERE email = $1`,
+      [email],
+    );
+    expect(rows.rowCount).toBe(0);
+    expect(sent.filter((m) => m.to === email)).toHaveLength(0);
+  });
+
+  test('resend verification and forgot password are refused with 503', async () => {
+    const resend = await post('/send-verification-email', {
+      email: 'anyone@example.com',
+    });
+    expect(resend.status).toBe(503);
+
+    const forgot = await post('/forgot-password', {
+      email: 'anyone@example.com',
+    });
+    expect(forgot.status).toBe(503);
+    expect(((await forgot.json()) as { code: string }).code).toBe(
+      'EMAIL_DELIVERY_UNAVAILABLE',
+    );
+  });
+});

@@ -12,7 +12,10 @@ import { createDbStoreClient } from './lib/db-store-client';
 import { handleNotificationsRequest } from './lib/handle-request';
 import { notificationIntegrationDefinitions } from './lib/integrations';
 import { createNotifyStore } from './lib/notify-store';
-import { createProviders } from './lib/providers/create-providers';
+import {
+  createProviders,
+  isProductionRuntime,
+} from './lib/providers/create-providers';
 import { createDbUserEmailPrefsStore } from './lib/user-email-prefs';
 import { createDbUserSmsPrefsStore } from './lib/user-sms-prefs';
 
@@ -28,6 +31,7 @@ const store = createNotifyStore(db);
 const userPrefs = createDbUserEmailPrefsStore(dbBaseUrl);
 const userSmsPrefs = createDbUserSmsPrefsStore(dbBaseUrl);
 const providers = createProviders({
+  production: isProductionRuntime(),
   emailProvider: env.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER,
   emailApiKey: env.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY,
   emailFrom: env.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM,

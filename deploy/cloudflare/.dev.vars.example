@@ -11,3 +11,10 @@ AGENT_OS_EXT_FILES_S3_ENDPOINT=https://<accountid>.r2.cloudflarestorage.com
 AGENT_OS_EXT_FILES_S3_REGION=auto
 AGENT_OS_EXT_FILES_S3_ACCESS_KEY_ID=
 AGENT_OS_EXT_FILES_S3_SECRET_ACCESS_KEY=
+
+# Outbound email (verification + reset). Without a provider, production sends fail
+# instead of pretending to send. Leave unset for local `agentos dev` (log sink).
+AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER=
+AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY=
+AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM=
+AGENT_OS_EXT_NOTIFICATIONS_EMAIL_ACCOUNT_ID=
