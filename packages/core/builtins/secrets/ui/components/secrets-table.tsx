@@ -1,5 +1,6 @@
 import { Badge } from '@agentos/ui/components/badge';
 import { Button } from '@agentos/ui/components/button';
+import { FieldDescription } from '@agentos/ui/components/field';
 import {
   Table,
   TableBody,
@@ -38,9 +39,9 @@ export function SecretsTable({
 }: SecretsTableProps) {
   if (keys.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground" data-slot="secrets-empty">
-        No vault secrets for this organization yet.
-      </p>
+      <FieldDescription data-slot="secrets-empty" className="text-center pt-4">
+        No secrets in vault yet
+      </FieldDescription>
     );
   }
 

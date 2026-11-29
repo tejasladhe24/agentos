@@ -178,8 +178,9 @@ Agents must never promote tickets to `done/` themselves.
 158. Permission policy editor + `<Can>` UI boundary
 159. Permission API enforcement pass
 160. User impersonation (`system_admin` any user; `org_admin` same-org members only)
+161. Chore: Secrets page centered max-width layout (match Approvals)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**–**160**. `in-progress/` — **121**, **123**, **150**, **152**.
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**–**160**. `in-progress/` — **121**, **123**, **150**, **152**, **161**
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
