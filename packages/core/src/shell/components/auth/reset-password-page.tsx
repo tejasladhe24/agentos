@@ -198,7 +198,7 @@ export function ResetPasswordPage({
                       disabled={isSubmitting}
                       className="w-full"
                     >
-                      {isSubmitting ? 'Saving…' : 'Update password'}
+                      {isSubmitting ? 'Saving…' : 'Save'}
                     </Button>
                   </Field>
                 )}

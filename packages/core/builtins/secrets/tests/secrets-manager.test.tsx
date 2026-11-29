@@ -12,7 +12,6 @@ const baseProps = {
   error: null as string | null,
   forbidden: false,
   health: { ok: true, vault: true, masterKey: true },
-  orgId: 'org-1',
   canWrite: true,
   keys: [
     {
@@ -37,9 +36,10 @@ const baseProps = {
 };
 
 describe('SecretsManager', () => {
-  test('renders masked value by default (no plaintext in markup)', () => {
+  test('renders centered max-w-screen-md container and masked values', () => {
     const html = renderToStaticMarkup(createElement(SecretsManager, baseProps));
     expect(html).toContain('data-slot="secrets-page"');
+    expect(html).toContain('max-w-screen-md');
     expect(html).toContain('Secrets');
     expect(html).toContain('qbo');
     expect(html).toContain('••••••••');

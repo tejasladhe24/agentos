@@ -150,7 +150,7 @@ export function AccountProfileSection({
 
                   <Field orientation="horizontal" className="justify-end">
                     <Button type="submit" size="sm" disabled={disabled}>
-                      {isSubmitting ? 'Saving…' : 'Save changes'}
+                      {isSubmitting ? 'Saving…' : 'Save'}
                     </Button>
                   </Field>
                 </>

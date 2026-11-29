@@ -216,7 +216,7 @@ export function AccountSecuritySection({
 
                 <Field orientation="horizontal" className="justify-end">
                   <Button type="submit" size="sm" disabled={disabled}>
-                    {isSubmitting ? 'Updating…' : 'Update password'}
+                    {isSubmitting ? 'Saving…' : 'Save'}
                   </Button>
                 </Field>
               </FieldGroup>
