@@ -37,6 +37,7 @@ cd deploy/cloudflare
 pnpm exec wrangler secret put AGENT_OS_EXT_AUTH_SECRET
 pnpm exec wrangler secret put AGENT_OS_EXT_AUTH_DB
 pnpm exec wrangler secret put AGENT_OS_EXT_DB_STORE_DATABASE_URL
+pnpm exec wrangler secret put AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY
 pnpm exec wrangler secret put AGENT_OS_EXT_FILES_S3_ACCESS_KEY_ID
 pnpm exec wrangler secret put AGENT_OS_EXT_FILES_S3_SECRET_ACCESS_KEY
 
@@ -81,6 +82,7 @@ pnpm exec wrangler secret put AGENT_OS_EXT_DB_STORE_DATABASE_URL
 pnpm exec wrangler secret put AGENT_OS_EXT_AUTH_SECRET --env dev
 pnpm exec wrangler secret put AGENT_OS_EXT_AUTH_DB --env dev
 pnpm exec wrangler secret put AGENT_OS_EXT_DB_STORE_DATABASE_URL --env dev
+pnpm exec wrangler secret put AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY --env dev
 ```
 
 ### Required GitHub secrets

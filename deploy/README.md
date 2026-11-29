@@ -74,6 +74,25 @@ Do **not** set a customer `DATABASE_URL`. Auth owns `AGENT_OS_EXT_AUTH_DB` only 
 
 Again: **no** customer `DATABASE_URL`. Extensions use `dbStore` / cache-store, not raw SQL credentials.
 
+### Email and SMS (notifications)
+
+Sign-up verification, password reset, and notify `email` / `sms` use these platform defaults. Per-org keys (Settings → Email / SMS) apply to org-scoped notifications only; **sign-up verification has no org yet, so it always uses these values.**
+
+| Variable                                      | Production                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER`   | **Required:** `resend` or `cloudflare`. Unset or `log` fails sends (sign-up returns `503`). |
+| `AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY`    | Resend API key, or Cloudflare API token with Email Sending Write (secret)                   |
+| `AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM`       | Verified sender, e.g. `AgentOS <noreply@your-domain>`                                       |
+| `AGENT_OS_EXT_NOTIFICATIONS_EMAIL_ACCOUNT_ID` | Cloudflare account id (required when provider is `cloudflare`)                              |
+| `AGENT_OS_EXT_NOTIFICATIONS_SMS_PROVIDER`     | `twilio` to send SMS. Unset or `log` fails SMS sends in production.                         |
+| `AGENT_OS_EXT_NOTIFICATIONS_SMS_ACCOUNT_SID`  | Twilio Account SID (when `twilio`)                                                          |
+| `AGENT_OS_EXT_NOTIFICATIONS_SMS_AUTH_TOKEN`   | Twilio Auth Token (secret, when `twilio`)                                                   |
+| `AGENT_OS_EXT_NOTIFICATIONS_SMS_FROM`         | Twilio sender number, E.164 (when `twilio`)                                                 |
+
+Cloudflare **Email Routing** only receives and forwards inbound mail. It cannot send verification mail; use Email Sending (or Resend) with a verified domain.
+
+The guard keys on `NODE_ENV` / `AGENT_OS_GLOBAL_NODE_ENV`. The **staging** Worker (`--env dev`) runs as `development`, so an unset provider there still logs instead of failing. Set the same keys on staging (`wrangler secret put … --env dev`) or sign-up on staging cannot verify.
+
 ### cache-store
 
 | Variable                             | Role                                                                                          |

@@ -230,14 +230,14 @@ Internet (HTTPS)
             → builtin + extension processes on loopback
 ```
 
-| Piece                       | Role                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------ |
-| **Worker + Durable Object** | Terminate TLS, forward to the container, readiness via `/healthz`                    |
-| **Container**               | Full AgentOS process tree                                                            |
-| **Neon (Postgres)**         | Auth DB + db-store (and pgvector when used) — disk inside the container is ephemeral |
-| **R2 (S3 API)**             | Durable files via `AGENT_OS_EXT_FILES_S3_*`                                          |
-| **Redis (optional)**        | Shared cache-store before `max_instances` > 1                                        |
-| **Email / SMS providers**   | Wired through notifications env (or log sink in staging)                             |
+| Piece                       | Role                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Worker + Durable Object** | Terminate TLS, forward to the container, readiness via `/healthz`                                 |
+| **Container**               | Full AgentOS process tree                                                                         |
+| **Neon (Postgres)**         | Auth DB + db-store (and pgvector when used) — disk inside the container is ephemeral              |
+| **R2 (S3 API)**             | Durable files via `AGENT_OS_EXT_FILES_S3_*`                                                       |
+| **Redis (optional)**        | Shared cache-store before `max_instances` > 1                                                     |
+| **Email / SMS providers**   | Wired through notifications env (`AGENT_OS_EXT_NOTIFICATIONS_*`); unset fails sends in production |
 
 **Environments**
 

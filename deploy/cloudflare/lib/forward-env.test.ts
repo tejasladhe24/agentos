@@ -20,6 +20,30 @@ describe('collectContainerEnv', () => {
     expect(env).not.toHaveProperty('AGENT_OS_EXT_AUTH_DB');
   });
 
+  test('forwards outbound email and SMS provider keys to the container', () => {
+    const env = collectContainerEnv({
+      AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER: 'resend',
+      AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY: 're_secret',
+      AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM: 'AgentOS <noreply@example.com>',
+      AGENT_OS_EXT_NOTIFICATIONS_EMAIL_ACCOUNT_ID: '',
+      AGENT_OS_EXT_NOTIFICATIONS_SMS_PROVIDER: 'twilio',
+      AGENT_OS_EXT_NOTIFICATIONS_SMS_ACCOUNT_SID: 'AC123',
+      AGENT_OS_EXT_NOTIFICATIONS_SMS_AUTH_TOKEN: 'token',
+      AGENT_OS_EXT_NOTIFICATIONS_SMS_FROM: '+15550000000',
+    });
+
+    expect(env.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_PROVIDER).toBe('resend');
+    expect(env.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_API_KEY).toBe('re_secret');
+    expect(env.AGENT_OS_EXT_NOTIFICATIONS_EMAIL_FROM).toBe(
+      'AgentOS <noreply@example.com>',
+    );
+    expect(env).not.toHaveProperty(
+      'AGENT_OS_EXT_NOTIFICATIONS_EMAIL_ACCOUNT_ID',
+    );
+    expect(env.AGENT_OS_EXT_NOTIFICATIONS_SMS_PROVIDER).toBe('twilio');
+    expect(env.AGENT_OS_EXT_NOTIFICATIONS_SMS_AUTH_TOKEN).toBe('token');
+  });
+
   test('lets Worker values override defaults', () => {
     const env = collectContainerEnv({
       PORT: '9090',
