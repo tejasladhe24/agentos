@@ -10,11 +10,17 @@ import { requestExtensionEnable } from './extension-enable';
 
 export type ShellView = 'home' | (string & {});
 
-/** Roles considered workspace admins for Shell chrome gating (ticket 128). */
-const ADMIN_ROLE_NAMES = new Set(['admin', 'org_admin', 'operator']);
+/** Roles considered workspace admins for Shell chrome gating (ticket 155). */
+const ADMIN_ROLE_NAMES = new Set([
+  'system_admin',
+  'org_admin',
+  // Legacy aliases accepted until sessions are fully migrated.
+  'admin',
+  'operator',
+]);
 
 /**
- * True when the session holds an admin role (`admin` / `org_admin` / `operator`).
+ * True when the session holds an admin role (`system_admin` / `org_admin`).
  * `null` (no session loaded yet, e.g. standalone shell unit tests) defaults to `true`.
  */
 export function isAdminRoles(roles: readonly string[] | null): boolean {

@@ -145,9 +145,9 @@ export function AccountMembersSection({
     value: role,
     label: role,
   }));
-  const defaultInviteRole = availableRoles.includes('viewer')
-    ? 'viewer'
-    : (availableRoles[0] ?? 'viewer');
+  const defaultInviteRole = availableRoles.includes('org_member')
+    ? 'org_member'
+    : (availableRoles[0] ?? 'org_member');
 
   const inviteForm = useForm({
     defaultValues: { email: '', role: defaultInviteRole },

@@ -39,16 +39,6 @@ const MOCK_SSO = {
   },
 };
 
-const MOCK_SSO_TWO = {
-  providerId: 'mock-saml',
-  domain: 'globex.com',
-  samlConfig: {
-    issuer: 'https://idp.globex.test/issuer',
-    entryPoint: 'https://idp.globex.test/login',
-    idpMetadata: {} as unknown,
-  } as unknown,
-};
-
 describe('auth SSO (Better Auth plugin)', () => {
   let testDb: TestDatabase;
   let ctx: Awaited<ReturnType<typeof createAuth>>;
@@ -63,9 +53,7 @@ describe('auth SSO (Better Auth plugin)', () => {
       appOrigin: 'http://localhost:5173',
       seedDemoUsers: true,
       ssoEnv: { trustedOrigins: IDP_ORIGIN },
-      ssoOptions: {
-        defaultSSO: [MOCK_SSO, MOCK_SSO_TWO as unknown as typeof MOCK_SSO],
-      },
+      ssoOptions: { defaultSSO: [MOCK_SSO] },
     });
     expect(ctx.ssoConfigured).toBe(true);
   });
@@ -86,7 +74,7 @@ describe('auth SSO (Better Auth plugin)', () => {
       discoveryEndpoint: `${IDP_ORIGIN}/.well-known/openid-configuration`,
       samlMetadataUrl: null,
       secretKey: null,
-      defaultRole: 'member',
+      defaultRole: 'org_member',
       roleMappingJson: null,
       enabled: true,
     });
@@ -238,7 +226,7 @@ describe('auth SSO (Better Auth plugin)', () => {
       roles: string[];
     };
     expect(sessionBody.user.email).toBe('sso-callback@example.com');
-    expect(sessionBody.roles).toContain('viewer');
+    expect(sessionBody.roles).toContain('org_member');
   });
 
   test('email/password still works alongside SSO', async () => {

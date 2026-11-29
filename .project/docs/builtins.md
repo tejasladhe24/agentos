@@ -141,7 +141,7 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 
 **Email verification (ticket 147):** email/password accounts must confirm their address before they can sign in. `POST /api/ext/auth/sign-up` returns `{ verificationRequired: true, email }` and sets no cookie. Sign-in for an unverified account returns `403 { code: "EMAIL_NOT_VERIFIED" }`. The link is `${AGENT_OS_GLOBAL_APP_ORIGIN}/api/ext/auth/verify-email?token=…`, which signs the browser in and redirects to the app root. `POST /api/ext/auth/send-verification-email { email }` returns `{ ok: true }`. Mail goes through the notifications email provider (`AGENT_OS_EXT_NOTIFICATIONS_EMAIL_*`); with the default `log` provider outside production the link appears in the auth log. In production with no real provider, sign-up, resend, and forgot-password return `503 { code: "EMAIL_DELIVERY_UNAVAILABLE" }` and create nothing (ticket 149). Accounts created before this change are verified once at first boot (marker row `agentos_auth_meta.email_verification_backfill_v1`). Demo seed users are verified on seed and are not mailed. A link that is expired, invalid, or already used redirects to `/login?verify=expired|invalid|already`, and the login page explains it. Password-reset links use the same sender.
 
-**SSO (OIDC / SAML):** Better Auth `@better-auth/sso` plugin. Email/password stays enabled unless an org turns on `ssoRequired`. Set the SSO env vars above for a deployment-wide fallback OIDC IdP (`internal` model), or configure per-org providers in Auth settings (`/settings?section=auth:organization`) for SaaS. Per-org management routes live under `/api/ext/auth/orgs/sso/*` (connections, domain verification, policy). SAML ACS / OIDC callback URLs are under `/api/ext/auth/sso/…` (gateway → Bun). `POST /api/ext/auth/sign-in/sso` with `{ callbackURL, providerId | email | domain }` resolves domain routing (verified org domains first, fallback provider otherwise) and returns `{ url, redirect: true }`.
+**SSO (OIDC / SAML):** Better Auth `@better-auth/sso` plugin. Email/password stays enabled. Set the SSO env vars above for a demo/default OIDC IdP, or register providers at runtime via Better Auth (`POST /api/ext/auth/sso/register` — forwarded to the plugin). SAML ACS / OIDC callback URLs are under `/api/ext/auth/sso/…` (gateway → Bun). `POST /api/ext/auth/sign-in/sso` with `{ callbackURL, providerId | email | domain }` returns `{ url, redirect: true }` for the IdP.
 
 **Storage (ticket 148):** `auth` and `db-store` are **Postgres-only** (`AGENT_OS_EXT_AUTH_DB` and `AGENT_OS_EXT_DB_STORE_DATABASE_URL` are required `postgres://` / `postgresql://` URLs). Local dev uses `docker compose up -d` (see root `docker-compose.yml` and `.env.example`); production uses managed Postgres (Neon / RDS / Cloud SQL). Do not set a customer `DATABASE_URL`. Auth, db-store, and **vector-store** are the builtins allowed to hold SQL credentials ([ADR 004](./adr/004-db-store-sole-sql-owner.md) — customers never get a product `DATABASE_URL`). On Neon, prefer the **direct** (non-pooler) host for startup migrations.
 
@@ -155,19 +155,21 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 | `POST` | `/api/ext/auth/orgs`        | Create org (creator → `org_admin`, becomes active; blocked when `tenancy.orgs === 'single'` and an org exists) |
 | `POST` | `/api/ext/auth/orgs/switch` | `{ orgId }` — membership required                                                                              |
 
-`GET /session` includes `orgId` and `orgs: { id, name, role }[]`. Kit: `requireOrg()` from `@agentos/core/api/auth`.
+`GET /session` includes `orgId`, `orgs: { id, name, role }[]`, and `isSystemAdmin` (deprecated alias `isOperator`). Kit: `requireOrg()` / `requireSystemAdmin()` (alias `requireOperator`) from `@agentos/core/api/auth`.
 
-**Role admin APIs** (require `org_admin` + `orgAdminCan` capability, or `operator`; permission `auth.roles.manage` remains seeded on `org_admin` / legacy `admin` / `owner`):
+**Fixed roles (ticket 155):** `system_admin` (deployment-wide `user_roles`), `org_admin`, `org_member` (org membership). Public-link claim `external_viewer` is a **token purpose**, not membership. Legacy rows migrate on boot (`operator`/`admin` → `system_admin`; `owner`/`admin` → `org_admin`; `member`/`viewer`/`reviewer`/`sales` → `org_member`). SSO IdP claims must map to these fixed roles (optional permission-group ids land in ticket 157).
+
+**Role admin APIs** (require `org_admin` + `orgAdminCan` capability, or `system_admin`; permission `auth.roles.manage` is seeded on `system_admin` / `org_admin`):
 
 | Method | Path                                    | Role                                                          |
 | ------ | --------------------------------------- | ------------------------------------------------------------- |
 | `GET`  | `/api/ext/auth/roles`                   | Role catalog + `role_permissions` rows                        |
 | `GET`  | `/api/ext/auth/orgs/members`            | Members of the active org with roles                          |
-| `POST` | `/api/ext/auth/orgs/members/roles`      | `{ userId, role }` — set org membership role                  |
+| `POST` | `/api/ext/auth/orgs/members/roles`      | `{ userId, role }` — `org_admin` \| `org_member` only         |
 | `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets |
 | `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants for a role       |
 
-Permission checks resolve **active org membership role** plus global `user_roles`. Seeded roles: `operator`, `org_admin`, `member`, `admin`, `owner`, `reviewer`, `sales`, `viewer`, `external_viewer`. Product permissions (e.g. `trustdesk.*`) are added by apps via the permissions PUT.
+Permission checks resolve **active org membership role** plus global `user_roles`. Seeded role defaults: `system_admin` / `org_admin` → `*`; `org_member` → baseline reads (`auth.session.read`, `files.read`, `audit.read`, `email.read`, `email.send`); `external_viewer` → `auth.session.read` (token claim only). Product access beyond that belongs in permission groups (epic 154), not new membership roles.
 
 **db-store isolation**
 
@@ -283,7 +285,7 @@ TS: `dbStore.setOrgRetention / getOrgRetention / deleteSubject`. Python: `set_or
 
 Builtin **`audit`** is the append-only **Activity** log (who did what). Product chrome label is **Activity**; extension id stays `audit`. It is **not** the **`events`** outbox / claim / dead-letter surface — keep those UIs separate.
 
-`audit_entries` remains a **platform** db-store collection (`org_id = __platform__`). Soft tenancy stamps a top-level document **`orgId`** on append (session cookie or peer `X-AgentOS-Org-Id`). Session `GET /entries` filters `where: { orgId }` and requires permission **`audit.read`** (seeded on admin/owner/reviewer/sales). Peer header skips RBAC. Pre-97 rows without top-level `orgId` are not shown in the tenant Activity UI.
+`audit_entries` remains a **platform** db-store collection (`org_id = __platform__`). Soft tenancy stamps a top-level document **`orgId`** on append (session cookie or peer `X-AgentOS-Org-Id`). Session `GET /entries` filters `where: { orgId }` and requires permission **`audit.read`** (seeded on `system_admin` / `org_admin` / `org_member`). Peer header skips RBAC. Pre-97 rows without top-level `orgId` are not shown in the tenant Activity UI.
 
 | Method | Path                     | Role                                                                                     |
 | ------ | ------------------------ | ---------------------------------------------------------------------------------------- |
@@ -544,7 +546,7 @@ Blob routes take `?mount=<id>` (or `mount=default`); a `files://` ref in the pat
 | `POST`   | `/personal-mounts/:provider/connect`      | `{ mountId?, returnTo? }` → `{ url }` (session user only)                                     |
 | `GET`    | `/personal-mounts/:provider/callback`     | OAuth redirect target; 302 back with `files_drive=connected\|error`                           |
 
-Org context: session cookie `orgId` **or** peer header `X-AgentOS-Org-Id`. Session callers need RBAC `files.read` / `files.write` (seeded for admin/owner write; viewer/reviewer/sales read). Peer header path skips RBAC (trusted services) but may only write to org mounts. Max object size: **10 MiB** or the mount's `maxFileSize`, whichever is lower. Metadata (content-type, size, updatedAt, `mountId`) is indexed in db-store collection `files_objects`.
+Org context: session cookie `orgId` **or** peer header `X-AgentOS-Org-Id`. Session callers need RBAC `files.read` / `files.write` (seeded for `system_admin` / `org_admin` write; `org_member` read). Peer header path skips RBAC (trusted services) but may only write to org mounts. Max object size: **10 MiB** or the mount's `maxFileSize`, whichever is lower. Metadata (content-type, size, updatedAt, `mountId`) is indexed in db-store collection `files_objects`.
 
 Clients: `@agentos/core/api/files` (`putBlob` / `getBlob` / `listBlobs` / `moveBlob` / `copyBlob` / `listMounts` / …, all accepting `mountId`) and `agentos.files` (`mount_id=` kwargs, `copy_blob`, `list_mounts`) — pass `orgId` for peer calls.
 

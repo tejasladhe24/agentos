@@ -28,14 +28,14 @@ const BASE = 'http://127.0.0.1:6115';
 
 const session = (
   orgId: string,
-  roles: string[] = ['viewer'],
+  roles: string[] = ['org_member'],
 ): EventsPrincipal => ({
   kind: 'session',
   orgId,
   userId: `user-${orgId}`,
   roles,
 });
-const admin = (orgId: string) => session(orgId, ['admin']);
+const admin = (orgId: string) => session(orgId, ['org_admin']);
 const SERVICE_ALL: EventsPrincipal = { kind: 'service', orgId: null };
 
 /** Test authenticator: the principal rides in a header; none → 401. */
@@ -116,7 +116,7 @@ async function nextChunk(
 describe('createEventsAuthenticator', () => {
   const sessionBody = {
     user: { id: 'u1' },
-    roles: ['admin'],
+    roles: ['org_admin'],
     orgId: 'org-a',
   };
 
@@ -218,7 +218,7 @@ describe('createEventsAuthenticator', () => {
         kind: 'session',
         orgId: 'org-a',
         userId: 'u1',
-        roles: ['admin'],
+        roles: ['org_admin'],
       },
     });
   });
@@ -283,7 +283,8 @@ describe('createEventsAuthenticator', () => {
     expect(writeOrgId(session('o'))).toBe('o');
     expect(writeOrgId(SERVICE_ALL)).toBe('__platform__');
     expect(canManageJobs(admin('o'))).toBe(true);
-    expect(canManageJobs(session('o', ['org_admin']))).toBe(false);
+    expect(canManageJobs(session('o', ['system_admin']))).toBe(true);
+    expect(canManageJobs(session('o', ['org_member']))).toBe(false);
     expect(canManageJobs(session('o'))).toBe(false);
     expect(canManageJobs(SERVICE_ALL)).toBe(true);
   });

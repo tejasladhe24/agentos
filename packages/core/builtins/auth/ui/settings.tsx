@@ -27,61 +27,13 @@ import {
   type AccountRoleEntry,
   type AccountSessionView,
 } from './lib/account-types';
+import {
+  parseAuthSettingsSection,
+  parseMembersPayload,
+  parseRolesPayload,
+  parseSession,
+} from './lib/parse-account-payloads';
 import { useAccountSso } from './lib/use-account-sso';
-
-type AuthSettingsSectionId = 'profile' | 'organization';
-
-function parseAuthSettingsSection(raw: string): AuthSettingsSectionId {
-  if (raw === 'organization' || raw === 'roles') return 'organization';
-  return 'profile';
-}
-
-function parseSession(body: string): AccountSessionView {
-  const data = JSON.parse(body) as AccountSessionView;
-  return {
-    user: data.user ?? null,
-    roles: data.roles ?? [],
-    orgId: data.orgId ?? null,
-    orgs: data.orgs ?? [],
-    isOperator: data.isOperator === true,
-    tenancy: data.tenancy,
-    joinCandidate: data.joinCandidate ?? null,
-    pendingJoinRequest: data.pendingJoinRequest ?? null,
-  };
-}
-
-function parseRolesPayload(body: string): AccountRoleEntry[] {
-  const data = JSON.parse(body) as {
-    roles?: string[];
-    permissions?: Array<{ role: string; permission: string }>;
-  };
-  const permsByRole = new Map<string, string[]>();
-  for (const role of data.roles ?? []) {
-    permsByRole.set(role, []);
-  }
-  for (const row of data.permissions ?? []) {
-    const list = permsByRole.get(row.role) ?? [];
-    list.push(row.permission);
-    permsByRole.set(row.role, list);
-  }
-  return [...permsByRole.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([role, permissions]) => ({ role, permissions }));
-}
-
-function parseMembersPayload(body: string): {
-  members: AccountOrgMember[];
-  invites: AccountOrgInvite[];
-} {
-  const data = JSON.parse(body) as {
-    members?: AccountOrgMember[];
-    invites?: AccountOrgInvite[];
-  };
-  return {
-    members: data.members ?? [],
-    invites: data.invites ?? [],
-  };
-}
 
 /**
  * Auth extension settings view — mounted by the Shell Settings host.
@@ -395,13 +347,16 @@ export default function AuthSettings() {
     };
 
   const isAdmin = session
-    ? isAdminSessionRoles(session.roles) || session.isOperator === true
+    ? isAdminSessionRoles(session.roles) ||
+      session.isSystemAdmin === true ||
+      session.isOperator === true
     : false;
   const tenancyOrgs = session?.tenancy?.orgs ?? 'multi';
   const canSwitchOrg =
     session?.tenancy?.orgSwitching ?? tenancyOrgs === 'multi';
   const canCreateOrg = isAdmin && tenancyOrgs === 'multi';
   const canManageSso =
+    session?.isSystemAdmin === true ||
     session?.isOperator === true ||
     (isAdmin && (session?.tenancy?.orgAdminCan ?? []).includes('sso'));
 

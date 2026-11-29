@@ -41,7 +41,9 @@ class AuthSession(BaseModel):
     # Active organization id, or null when the user has no memberships.
     orgId: str | None = None
     orgs: list[AuthOrgMembership] = Field(default_factory=list)
-    # Deployment-wide operator (ticket 121).
+    # Deployment-wide system admin (ticket 155).
+    isSystemAdmin: bool = False
+    # Deprecated alias for isSystemAdmin (ticket 155).
     isOperator: bool = False
 
 
@@ -193,18 +195,29 @@ def require_org() -> Callable[..., Any]:
     return _dep
 
 
-def require_operator() -> Callable[..., Any]:
-    """FastAPI Depends: require deployment-wide operator (ticket 121)."""
+def require_system_admin() -> Callable[..., Any]:
+    """FastAPI Depends: require deployment-wide system_admin (ticket 155)."""
 
     async def _dep(request: Request) -> AuthSession:
         base = resolve_auth_api_base()
         session = await _ensure_session(request, base)
-        is_op = session.isOperator or "operator" in session.roles
-        if not is_op:
+        is_admin = (
+            session.isSystemAdmin
+            or session.isOperator
+            or "system_admin" in session.roles
+            or "operator" in session.roles
+        )
+        if not is_admin:
             raise HTTPException(status_code=403, detail={"error": "forbidden"})
         return session
 
     return _dep
+
+
+def require_operator() -> Callable[..., Any]:
+    """Deprecated alias for require_system_admin (ticket 155)."""
+
+    return require_system_admin()
 
 
 # Convenience annotated aliases for route signatures

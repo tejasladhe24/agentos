@@ -30,6 +30,9 @@ export type AccountSessionView = {
   roles: string[];
   orgId: string | null;
   orgs: AccountOrgMembership[];
+  /** Deployment-wide system admin (ticket 155). */
+  isSystemAdmin?: boolean;
+  /** @deprecated Prefer `isSystemAdmin` (ticket 155). */
   isOperator?: boolean;
   tenancy?: {
     orgs: 'single' | 'multi';
@@ -78,8 +81,17 @@ export type AccountSsoPolicy = {
   updatedAt: string;
 };
 
-const ADMIN_ROLES = new Set(['admin', 'org_admin', 'operator']);
+const ADMIN_ROLES = new Set([
+  'system_admin',
+  'org_admin',
+  // Legacy aliases accepted until sessions are fully migrated.
+  'admin',
+  'operator',
+]);
 
 export function isAdminSessionRoles(roles: readonly string[]): boolean {
   return roles.some((role) => ADMIN_ROLES.has(role));
 }
+
+/** Membership roles shown in Organization › Members pickers (ticket 155). */
+export const MEMBERSHIP_ROLE_OPTIONS = ['org_admin', 'org_member'] as const;

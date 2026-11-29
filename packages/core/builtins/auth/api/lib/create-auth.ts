@@ -8,10 +8,11 @@ import {
   AUTH_PORT,
   DEFAULT_DEV_AUTH_SECRET,
   DEMO_ADMIN,
-  DEMO_VIEWER,
+  DEMO_MEMBER,
+  SYSTEM_ADMIN_ROLE,
 } from './constants';
 import { ORG_ROLE_MEMBER, ORG_ROLE_ORG_ADMIN } from './org-roles';
-import { assignOperator, bootstrapOperators } from './operator-store';
+import { assignSystemAdmin, bootstrapSystemAdmins } from './operator-store';
 import type { PermissionCacheConfig } from './permission-cache';
 import {
   assertProductionAuthSecret,
@@ -33,8 +34,8 @@ import {
   ensureOrgSchema,
 } from './org-store';
 import {
-  assignUserRole,
   ensureRbacSchema,
+  migrateLegacyRoles,
   seedRolePermissions,
   type AuthDb,
   type AuthDialect,
@@ -151,7 +152,7 @@ async function findUserIdByEmail(
 async function seedDemoUser(
   auth: Auth,
   db: AuthDb,
-  demo: typeof DEMO_ADMIN | typeof DEMO_VIEWER,
+  demo: typeof DEMO_ADMIN | typeof DEMO_MEMBER,
 ): Promise<void> {
   let userId = await findUserIdByEmail(db, demo.email);
   if (!userId) {
@@ -171,13 +172,12 @@ async function seedDemoUser(
   if (userId) {
     // Seed accounts are created through sign-up, so verify them up front.
     await markEmailVerified(db, userId);
-    await assignUserRole(db, userId, demo.role);
-    // Admin = operator + org_admin; viewer joins as member.
-    if (demo.role === 'admin') {
-      await assignOperator(db, userId);
+    // system_admin is deployment-wide; org_member has membership only.
+    if (demo.role === SYSTEM_ADMIN_ROLE) {
+      await assignSystemAdmin(db, userId);
     }
     const orgRole =
-      demo.role === 'admin' ? ORG_ROLE_ORG_ADMIN : ORG_ROLE_MEMBER;
+      demo.role === SYSTEM_ADMIN_ROLE ? ORG_ROLE_ORG_ADMIN : ORG_ROLE_MEMBER;
     await ensureDemoOrgMembership(db, userId, undefined, orgRole);
   }
 }
@@ -223,7 +223,7 @@ export async function createAuth(
   const ssoEnv = options.ssoEnv ?? readSsoEnv(env);
   const ssoPluginOptions = buildSsoPluginOptions(ssoEnv, {
     provisionUser: async ({ user }) => {
-      await assignUserRole(db, user.id, DEMO_VIEWER.role);
+      // IdP claims map to fixed roles (ticket 155); portfolio access → groups (157).
       const domain = user.email.split('@')[1]?.toLowerCase() ?? '';
       const mapped = domain ? await findVerifiedOrgSsoDomain(db, domain) : null;
       if (mapped) {
@@ -234,10 +234,10 @@ export async function createAuth(
           db,
           mapped.orgId,
           user.id,
-          connection?.defaultRole ?? DEMO_VIEWER.role,
+          connection?.defaultRole ?? ORG_ROLE_MEMBER,
         );
       } else {
-        await ensureDemoOrgMembership(db, user.id, undefined, DEMO_VIEWER.role);
+        await ensureDemoOrgMembership(db, user.id, undefined, ORG_ROLE_MEMBER);
       }
     },
     ...options.ssoOptions,
@@ -324,9 +324,10 @@ export async function createAuth(
   await runMigrations();
 
   await ensureRbacSchema(db);
-  await seedRolePermissions(db);
   await ensureOrgSchema(db);
   await ensureOrgSsoSchema(db);
+  await migrateLegacyRoles(db);
+  await seedRolePermissions(db);
 
   const tenancy = options.tenancy ?? resolveTenancy(undefined);
   const bootstrapEmail =
@@ -339,13 +340,13 @@ export async function createAuth(
     seeding = true;
     try {
       await seedDemoUser(auth, db, DEMO_ADMIN);
-      await seedDemoUser(auth, db, DEMO_VIEWER);
+      await seedDemoUser(auth, db, DEMO_MEMBER);
     } finally {
       seeding = false;
     }
   }
 
-  await bootstrapOperators(db, {
+  await bootstrapSystemAdmins(db, {
     bootstrapEmail: bootstrapEmail?.trim() || undefined,
   });
 

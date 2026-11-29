@@ -15,7 +15,7 @@ import {
 const ADMIN_SESSION: AuthSession = {
   user: { id: 'u-admin', email: 'admin@example.com', name: 'Admin' },
   session: { id: 's-admin', expiresAt: '2099-01-01T00:00:00.000Z' },
-  roles: ['admin'],
+  roles: ['org_admin'],
   orgId: 'org-1',
   orgs: [{ id: 'org-1', name: 'Acme', role: 'org_admin' }],
 };
@@ -23,15 +23,15 @@ const ADMIN_SESSION: AuthSession = {
 const VIEWER_SESSION: AuthSession = {
   user: { id: 'u-viewer', email: 'viewer@example.com', name: 'Viewer' },
   session: { id: 's-viewer', expiresAt: '2099-01-01T00:00:00.000Z' },
-  roles: ['viewer'],
+  roles: ['org_member'],
   orgId: 'org-1',
-  orgs: [{ id: 'org-1', name: 'Acme', role: 'member' }],
+  orgs: [{ id: 'org-1', name: 'Acme', role: 'org_member' }],
 };
 
 const NO_ORG_SESSION: AuthSession = {
   user: { id: 'u-lonely', email: 'lonely@example.com', name: 'Lonely' },
   session: { id: 's-lonely', expiresAt: '2099-01-01T00:00:00.000Z' },
-  roles: ['viewer'],
+  roles: ['org_member'],
   orgId: null,
   orgs: [],
 };
@@ -156,13 +156,13 @@ describe('@agentos/core/api/auth middleware', () => {
     expect(await res.json()).toEqual({ email: 'admin@example.com' });
   });
 
-  test('requireRoles denies viewer for admin role → 403', async () => {
+  test('requireRoles denies org_member for org_admin role → 403', async () => {
     mockAuthFetch({
       sessionByCookie: { 'session=viewer': VIEWER_SESSION },
     });
     const app = createApp();
     app.route('GET', '/admin', (c) => c.json({ ok: true }), [
-      requireRoles('admin'),
+      requireRoles('org_admin'),
     ]);
     const res = await app.fetch(
       new Request('http://localhost/admin', {
@@ -173,7 +173,7 @@ describe('@agentos/core/api/auth middleware', () => {
     expect(await res.json()).toEqual({ error: 'forbidden' });
   });
 
-  test('requireRoles allows admin', async () => {
+  test('requireRoles allows org_admin', async () => {
     mockAuthFetch({
       sessionByCookie: { 'session=admin': ADMIN_SESSION },
     });
@@ -182,7 +182,7 @@ describe('@agentos/core/api/auth middleware', () => {
       'GET',
       '/admin',
       (c) => c.json({ ok: true, role: getSession(c)?.roles[0] }),
-      [requireRoles('admin')],
+      [requireRoles('org_admin')],
     );
     const res = await app.fetch(
       new Request('http://localhost/admin', {
@@ -190,7 +190,7 @@ describe('@agentos/core/api/auth middleware', () => {
       }),
     );
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, role: 'admin' });
+    expect(await res.json()).toEqual({ ok: true, role: 'org_admin' });
   });
 
   test('requirePermissions → 401 without session', async () => {
@@ -282,7 +282,7 @@ describe('@agentos/core/api/auth middleware', () => {
     expect(await res.json()).toEqual({ orgId: 'org-1' });
   });
 
-  test('requireOperator → 403 when session is not operator', async () => {
+  test('requireOperator → 403 when session is not system_admin', async () => {
     mockAuthFetch({
       sessionByCookie: { 'session=admin': ADMIN_SESSION },
     });
@@ -296,11 +296,12 @@ describe('@agentos/core/api/auth middleware', () => {
     expect(res.status).toBe(403);
   });
 
-  test('requireOperator → 200 when isOperator', async () => {
+  test('requireOperator → 200 when isSystemAdmin', async () => {
     const operatorSession: AuthSession = {
       ...ADMIN_SESSION,
+      isSystemAdmin: true,
       isOperator: true,
-      roles: ['admin', 'operator'],
+      roles: ['org_admin', 'system_admin'],
     };
     mockAuthFetch({
       sessionByCookie: { 'session=op': operatorSession },
