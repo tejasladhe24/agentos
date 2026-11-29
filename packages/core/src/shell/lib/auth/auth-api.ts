@@ -132,6 +132,26 @@ export async function signUpWithEmail(input: {
   };
 }
 
+/** What an invite link is for: the org and the address it was sent to. */
+export type InvitePreview = {
+  email: string;
+  orgName: string;
+  role: string;
+};
+
+/** GET /invites/:id (public) — null when the invite is unknown or used up. */
+export async function fetchInvitePreview(
+  inviteId: string,
+): Promise<InvitePreview | null> {
+  const res = await fetch(
+    `${AUTH_API_BASE}/invites/${encodeURIComponent(inviteId)}`,
+    { credentials: 'include' },
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(await parseError(res));
+  return (await res.json()) as InvitePreview;
+}
+
 /** Email the verification link again. Resolves the same for known and unknown addresses. */
 export async function resendVerificationEmail(email: string): Promise<void> {
   const res = await fetch(`${AUTH_API_BASE}/send-verification-email`, {

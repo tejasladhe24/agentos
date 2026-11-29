@@ -99,6 +99,10 @@ export type AuthContext = {
   ssoConfigured: boolean;
   /** False when no real email provider is configured (see `CreateAuthOptions`). */
   emailConfigured: boolean;
+  /** Delivers auth emails (verification, reset, org invitations). */
+  sendEmail: SendAuthEmail;
+  /** Origin of the consumer Shell, used to build links in auth emails. */
+  appOrigin: string;
   /**
    * Offboarding hook after `POST /orgs/members/remove` (tests override).
    * Default purges the user's user-owned secrets in that org (ticket 104).
@@ -305,5 +309,7 @@ export async function createAuth(
     permissionCache: options.permissionCache,
     ssoConfigured,
     emailConfigured: options.emailConfigured ?? true,
+    sendEmail,
+    appOrigin,
   };
 }

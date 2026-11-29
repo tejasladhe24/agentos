@@ -1,6 +1,6 @@
 # 143 — Replace `BroadcastChannel` hooks with bus-backed shared state
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { z } from 'zod';
 import { Button } from '@agentos/ui/components/button';
@@ -14,7 +14,12 @@ import {
   isFieldInvalid,
   toFieldErrors,
 } from '@agentos/core/client/lib/form-errors';
-import { navigateApp, signUpWithEmail } from '@agentos/core/shell/lib';
+import {
+  navigateApp,
+  signUpWithEmail,
+  withInviteParam,
+} from '@agentos/core/shell/lib';
+import { useInvitePreview } from '../../hooks/auth/use-invite-preview';
 import { AuthFormCard, AuthFormPanel } from './auth-form-card';
 import { AuthPublicLayout } from './auth-public-layout';
 import { ResendVerificationButton } from './resend-verification-button';
@@ -32,13 +37,17 @@ export type RegisterPageBranding = {
 
 export type RegisterPageProps = {
   afterSignInPath: string;
+  /** Query string; `?invite=<id>` shows the org invitation and locks the email. */
+  search?: string;
   branding?: RegisterPageBranding;
 };
 
 export function RegisterPage({
   afterSignInPath,
+  search = typeof window !== 'undefined' ? window.location.search : '',
   branding = { appName: 'AgentOS' },
 }: RegisterPageProps) {
+  const { inviteId, invite } = useInvitePreview(search);
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Set once the account exists but the address still needs verifying. */
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
@@ -70,6 +79,11 @@ export function RegisterPage({
       }
     },
   });
+
+  // The invite is bound to one address; the account must use it to join.
+  useEffect(() => {
+    if (invite) form.setFieldValue('email', invite.email);
+  }, [invite, form]);
 
   if (pendingEmail) {
     return (
@@ -122,6 +136,16 @@ export function RegisterPage({
                   Register with email and password
                 </p>
               </div>
+              {invite ? (
+                <FieldDescription
+                  role="status"
+                  className="text-center text-foreground"
+                  data-slot="invite-notice"
+                >
+                  You&apos;ve been invited to join <b>{invite.orgName}</b>.
+                  Create your account with {invite.email} to join.
+                </FieldDescription>
+              ) : null}
               <form.Field name="name">
                 {(field) => {
                   const invalid = isFieldInvalid(field.state.meta);
@@ -163,6 +187,7 @@ export function RegisterPage({
                         type="email"
                         autoComplete="username"
                         placeholder="m@example.com"
+                        readOnly={invite != null}
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onValueChange={(value) => {
@@ -230,7 +255,9 @@ export function RegisterPage({
                   type="button"
                   variant="link"
                   className="h-auto px-0"
-                  onClick={() => navigateApp('/login')}
+                  onClick={() =>
+                    navigateApp(withInviteParam('/login', inviteId))
+                  }
                 >
                   Login
                 </Button>

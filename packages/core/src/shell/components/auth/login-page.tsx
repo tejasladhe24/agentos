@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { z } from 'zod';
 import { Button } from '@agentos/ui/components/button';
@@ -20,8 +20,10 @@ import {
   readNextParam,
   readVerifyParam,
   signInWithEmail,
+  withInviteParam,
   type VerifyLinkOutcome,
 } from '@agentos/core/shell/lib';
+import { useInvitePreview } from '../../hooks/auth/use-invite-preview';
 import { AuthFormCard, AuthFormPanel } from './auth-form-card';
 import { AuthPublicLayout } from './auth-public-layout';
 import { ResendVerificationButton } from './resend-verification-button';
@@ -60,6 +62,7 @@ export function LoginPage({
   branding = { appName: 'AgentOS' },
 }: LoginPageProps) {
   const verifyOutcome = readVerifyParam(search);
+  const { inviteId, invite } = useInvitePreview(search);
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Set when sign-in was refused because this address is not verified yet. */
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
@@ -89,6 +92,11 @@ export function LoginPage({
     },
   });
 
+  // An invited person signing in is added to the org by their email.
+  useEffect(() => {
+    if (invite) form.setFieldValue('email', invite.email);
+  }, [invite, form]);
+
   return (
     <AuthPublicLayout>
       <AuthFormCard
@@ -117,6 +125,16 @@ export function LoginPage({
                   Login to your {branding.appName} account
                 </p>
               </div>
+              {invite ? (
+                <FieldDescription
+                  role="status"
+                  className="text-center text-foreground"
+                  data-slot="invite-notice"
+                >
+                  You&apos;ve been invited to join <b>{invite.orgName}</b>. Sign
+                  in with {invite.email} to join.
+                </FieldDescription>
+              ) : null}
               {verifyOutcome && !unverifiedEmail ? (
                 <FieldDescription
                   role="status"
@@ -229,7 +247,9 @@ export function LoginPage({
                     type="button"
                     variant="link"
                     className="h-auto px-0"
-                    onClick={() => navigateApp('/register')}
+                    onClick={() =>
+                      navigateApp(withInviteParam('/register', inviteId))
+                    }
                   >
                     Sign up
                   </Button>

@@ -1,6 +1,6 @@
 # 145 — Shell and extension performance: HITL, frame mounting, theme, selectors
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

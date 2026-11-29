@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import {
   EmailNotVerifiedError,
+  fetchInvitePreview,
   resendVerificationEmail,
   signInWithEmail,
   signUpWithEmail,
@@ -109,5 +110,18 @@ describe('auth client (email verification)', () => {
 
     const err = await resendVerificationEmail('').catch((e: unknown) => e);
     expect((err as Error).message).toBe('email required');
+  });
+
+  test('fetchInvitePreview reads the public invite and maps 404 to null', async () => {
+    mockFetch(200, { email: 'a@b.co', orgName: 'Acme', role: 'viewer' });
+    expect(await fetchInvitePreview('inv 1')).toEqual({
+      email: 'a@b.co',
+      orgName: 'Acme',
+      role: 'viewer',
+    });
+    expect(calls[0]?.url).toBe('/api/ext/auth/invites/inv%201');
+
+    mockFetch(404, { error: 'invite not found' });
+    expect(await fetchInvitePreview('gone')).toBeNull();
   });
 });

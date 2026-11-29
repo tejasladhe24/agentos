@@ -1,6 +1,6 @@
 # 136 — Full-page views for Approvals and Extensions Manager
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

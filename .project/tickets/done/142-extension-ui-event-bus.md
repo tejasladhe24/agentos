@@ -1,6 +1,6 @@
 # 142 — Extension UI event bus (Shell-brokered pub/sub)
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

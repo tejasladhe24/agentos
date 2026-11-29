@@ -10,6 +10,7 @@ export {
   AUTH_API_BASE,
   EmailNotVerifiedError,
   fetchAuthSession,
+  fetchInvitePreview,
   requestPasswordReset,
   resendVerificationEmail,
   resetPasswordWithToken,
@@ -18,6 +19,7 @@ export {
   signUpWithEmail,
   type AuthSessionOk,
   type AuthSessionView,
+  type InvitePreview,
   type SignUpResult,
 } from './auth/auth-api';
 export {
@@ -29,10 +31,12 @@ export {
   matchPublicExtensionRoute,
   navigateApp,
   normalizePathname,
+  readInviteParam,
   readNextParam,
   readResetToken,
   readVerifyParam,
   registerAppNavigator,
+  withInviteParam,
   type AuthRouteFlags,
   type PublicAuthRoute,
   type PublicExtensionRoute,

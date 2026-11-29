@@ -1,6 +1,6 @@
 # 149 — Deployed email/SMS providers: forward env and fail closed without a provider
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 
