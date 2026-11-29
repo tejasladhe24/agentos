@@ -16,11 +16,8 @@ import {
   FieldSet,
 } from '@agentos/ui/components/field';
 import { LoadingState } from '@agentos/ui/components/loading-state';
-
-import { AccountMembersSection } from './components/account-members-section';
-import { AccountOrganizationSection } from './components/account-organization-section';
+import { AccountOrganizationSettingsSection } from './components/account-organization-settings-section';
 import { AccountProfileSection } from './components/account-profile-section';
-import { AccountRolesSection } from './components/account-roles-section';
 import { AccountSecuritySection } from './components/account-security-section';
 import { AccountSessionSection } from './components/account-session-section';
 import {
@@ -30,6 +27,7 @@ import {
   type AccountRoleEntry,
   type AccountSessionView,
 } from './lib/account-types';
+import { useAccountSso } from './lib/use-account-sso';
 
 type AuthSettingsSectionId = 'profile' | 'organization';
 
@@ -128,6 +126,20 @@ export default function AuthSettings() {
     }
   }, [api]);
 
+  const {
+    ssoConnections,
+    ssoDomains,
+    ssoPolicy,
+    clearSsoState,
+    refreshSsoDetails,
+    onCreateSsoConnection,
+    onDeleteSsoConnection,
+    onAddSsoDomain,
+    onVerifySsoDomain,
+    onDeleteSsoDomain,
+    onSetSsoRequired,
+  } = useAccountSso(api, notifications, refreshOrgDetails);
+
   const refreshSession = useCallback(async () => {
     const res = await api.fetch('/session');
     if (res.status === 401) {
@@ -149,12 +161,14 @@ export default function AuthSettings() {
     setError(null);
     if (next.user && next.orgId) {
       await refreshOrgDetails();
+      await refreshSsoDetails();
     } else {
       setAvailableRoles([]);
       setMembers([]);
       setInvites([]);
+      clearSsoState();
     }
-  }, [api, notifications, refreshOrgDetails]);
+  }, [api, clearSsoState, notifications, refreshOrgDetails, refreshSsoDetails]);
 
   useEffect(() => {
     void refreshSession();
@@ -387,6 +401,9 @@ export default function AuthSettings() {
   const canSwitchOrg =
     session?.tenancy?.orgSwitching ?? tenancyOrgs === 'multi';
   const canCreateOrg = isAdmin && tenancyOrgs === 'multi';
+  const canManageSso =
+    session?.isOperator === true ||
+    (isAdmin && (session?.tenancy?.orgAdminCan ?? []).includes('sso'));
 
   async function onRequestJoin(orgId: string) {
     setBusy(true);
@@ -443,45 +460,37 @@ export default function AuthSettings() {
               />
             </>
           ) : (
-            <>
-              <AccountOrganizationSection
-                orgId={session.orgId}
-                orgs={session.orgs}
-                isAdmin={isAdmin}
-                canCreateOrg={canCreateOrg}
-                canSwitchOrg={canSwitchOrg}
-                joinCandidate={session.joinCandidate}
-                pendingJoinRequest={session.pendingJoinRequest}
-                busy={busy}
-                onCreateOrg={toastFailures(onCreateOrg)}
-                onSwitchOrg={toastFailures(onSwitchOrg)}
-                onUpdateOrg={toastFailures(onUpdateOrg)}
-                onDeleteOrg={toastFailures(onDeleteOrg)}
-                onRequestJoin={toastFailures(onRequestJoin)}
-              />
-              <FieldSeparator />
-              <AccountRolesSection
-                roles={session.roles}
-                availableRoles={availableRoles}
-                isAdmin={isAdmin}
-                busy={busy}
-                onSaveRole={toastFailures(onSaveRole)}
-                onDeleteRole={toastFailures(onDeleteRole)}
-              />
-              <FieldSeparator />
-              <AccountMembersSection
-                members={members}
-                invites={invites}
-                currentUserId={session.user.id}
-                availableRoles={availableRoles.map((r) => r.role)}
-                isAdmin={isAdmin}
-                busy={busy}
-                onInviteMember={toastFailures(onInviteMember)}
-                onRevokeInvite={toastFailures(onRevokeInvite)}
-                onChangeMemberRole={toastFailures(onChangeMemberRole)}
-                onRemoveMember={toastFailures(onRemoveMember)}
-              />
-            </>
+            <AccountOrganizationSettingsSection
+              session={session}
+              isAdmin={isAdmin}
+              canCreateOrg={canCreateOrg}
+              canSwitchOrg={canSwitchOrg}
+              canManageSso={canManageSso}
+              busy={busy}
+              availableRoles={availableRoles}
+              members={members}
+              invites={invites}
+              ssoConnections={ssoConnections}
+              ssoDomains={ssoDomains}
+              ssoPolicy={ssoPolicy}
+              onCreateOrg={toastFailures(onCreateOrg)}
+              onSwitchOrg={toastFailures(onSwitchOrg)}
+              onUpdateOrg={toastFailures(onUpdateOrg)}
+              onDeleteOrg={toastFailures(onDeleteOrg)}
+              onRequestJoin={toastFailures(onRequestJoin)}
+              onSaveRole={toastFailures(onSaveRole)}
+              onDeleteRole={toastFailures(onDeleteRole)}
+              onInviteMember={toastFailures(onInviteMember)}
+              onRevokeInvite={toastFailures(onRevokeInvite)}
+              onChangeMemberRole={toastFailures(onChangeMemberRole)}
+              onRemoveMember={toastFailures(onRemoveMember)}
+              onCreateSsoConnection={toastFailures(onCreateSsoConnection)}
+              onDeleteSsoConnection={toastFailures(onDeleteSsoConnection)}
+              onAddSsoDomain={toastFailures(onAddSsoDomain)}
+              onVerifySsoDomain={toastFailures(onVerifySsoDomain)}
+              onDeleteSsoDomain={toastFailures(onDeleteSsoDomain)}
+              onSetSsoRequired={toastFailures(onSetSsoRequired)}
+            />
           )}
         </FieldGroup>
       )}

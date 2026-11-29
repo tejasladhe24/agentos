@@ -27,7 +27,11 @@ import {
   renderVerificationEmail,
   type SendAuthEmail,
 } from './email-verification';
-import { ensureDemoOrgMembership, ensureOrgSchema } from './org-store';
+import {
+  addOrgMember,
+  ensureDemoOrgMembership,
+  ensureOrgSchema,
+} from './org-store';
 import {
   assignUserRole,
   ensureRbacSchema,
@@ -41,6 +45,11 @@ import {
   ssoTrustedOrigins,
   type AuthSsoEnv,
 } from './sso-config';
+import {
+  ensureOrgSsoSchema,
+  findVerifiedOrgSsoDomain,
+  getOrgSsoConnectionByProviderId,
+} from './sso-org-store';
 import type { OrgJoinHitlClient } from './org-join-hitl';
 
 type BetterAuthSendResetPassword = NonNullable<
@@ -215,7 +224,21 @@ export async function createAuth(
   const ssoPluginOptions = buildSsoPluginOptions(ssoEnv, {
     provisionUser: async ({ user }) => {
       await assignUserRole(db, user.id, DEMO_VIEWER.role);
-      await ensureDemoOrgMembership(db, user.id, undefined, DEMO_VIEWER.role);
+      const domain = user.email.split('@')[1]?.toLowerCase() ?? '';
+      const mapped = domain ? await findVerifiedOrgSsoDomain(db, domain) : null;
+      if (mapped) {
+        const connection = mapped.providerId
+          ? await getOrgSsoConnectionByProviderId(db, mapped.providerId)
+          : null;
+        await addOrgMember(
+          db,
+          mapped.orgId,
+          user.id,
+          connection?.defaultRole ?? DEMO_VIEWER.role,
+        );
+      } else {
+        await ensureDemoOrgMembership(db, user.id, undefined, DEMO_VIEWER.role);
+      }
     },
     ...options.ssoOptions,
   });
@@ -303,6 +326,7 @@ export async function createAuth(
   await ensureRbacSchema(db);
   await seedRolePermissions(db);
   await ensureOrgSchema(db);
+  await ensureOrgSsoSchema(db);
 
   const tenancy = options.tenancy ?? resolveTenancy(undefined);
   const bootstrapEmail =

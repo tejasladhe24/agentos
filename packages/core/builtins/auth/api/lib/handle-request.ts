@@ -3,6 +3,8 @@ import { json } from './http';
 import {
   AUTH_EXACT_ROUTES,
   handleDeleteOrg,
+  handleDeleteOrgSsoConnection,
+  handleDeleteOrgSsoDomain,
   handleDeleteRole,
   handleGetInvite,
   handleRevokeOrgInvite,
@@ -11,6 +13,8 @@ import {
   matchInviteLookupPath,
   matchOrgIdPath,
   matchOrgInvitePath,
+  matchOrgSsoConnectionPath,
+  matchOrgSsoDomainPath,
   matchRolePath,
   matchRolePermissionsPath,
 } from './routes';
@@ -63,6 +67,14 @@ export async function handleAuthRequest(
 
   if (method === 'DELETE' && matchOrgInvitePath(path)) {
     return handleRevokeOrgInvite(ctx, request, path);
+  }
+
+  if (method === 'DELETE' && matchOrgSsoConnectionPath(path)) {
+    return handleDeleteOrgSsoConnection(ctx, request, path);
+  }
+
+  if (method === 'DELETE' && matchOrgSsoDomainPath(path)) {
+    return handleDeleteOrgSsoDomain(ctx, request, path);
   }
 
   if (isBetterAuthForwardPath(path)) {

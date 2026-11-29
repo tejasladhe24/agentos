@@ -1,5 +1,9 @@
 import { appendEntry } from '@agentos/core/api/audit';
-import { purgeUserSecrets } from '@agentos/core/api/secrets';
+import {
+  deleteSecret,
+  purgeUserSecrets,
+  putSecret,
+} from '@agentos/core/api/secrets';
 import type { OrgAdminCapability } from '@agentos/core/config';
 
 import { DEMO_VIEWER, ORG_ROLE_MEMBER } from './constants';
@@ -61,6 +65,20 @@ import {
   userHasPermission,
 } from './rbac-store';
 import { canOrgAdmin } from './tenancy-policy';
+import {
+  deleteOrgSsoConnection,
+  deleteOrgSsoDomain,
+  findVerifiedOrgSsoDomain,
+  getOrgSsoConnectionByProviderId,
+  getOrgSsoPolicy,
+  listOrgSsoConnections,
+  listOrgSsoDomains,
+  setOrgSsoRequired,
+  upsertOrgSsoConnection,
+  upsertOrgSsoDomain,
+  verifyOrgSsoDomain,
+  type OrgSsoProviderType,
+} from './sso-org-store';
 
 type AuthSession = NonNullable<
   Awaited<ReturnType<AuthContext['auth']['api']['getSession']>>
@@ -173,6 +191,25 @@ function headersWithAuthCookies(
   const cookie = cookieHeaderFrom(authResponse);
   if (cookie) h.set('cookie', cookie);
   return h;
+}
+
+function normalizedDomainFrom(input: {
+  email?: string;
+  domain?: string;
+}): string {
+  if (input.domain?.trim()) return input.domain.trim().toLowerCase();
+  const email = input.email?.trim().toLowerCase() ?? '';
+  const at = email.lastIndexOf('@');
+  return at > 0 ? email.slice(at + 1) : '';
+}
+
+function parseOrgSsoProviderType(value: unknown): OrgSsoProviderType | null {
+  if (value === 'oidc' || value === 'saml') return value;
+  return null;
+}
+
+function ssoSecretKey(orgId: string, providerId: string): string {
+  return `auth/sso/${orgId}/${providerId}/client-secret`;
 }
 
 /** Better Auth error code for an unverified credential sign-in. */
@@ -520,6 +557,27 @@ export async function handleSignIn(
   const password = typeof body?.password === 'string' ? body.password : '';
   if (!email || !password) {
     return json({ error: 'email and password required' }, { status: 400 });
+  }
+  const domain = normalizedDomainFrom({ email });
+  if (domain) {
+    const mapped = await findVerifiedOrgSsoDomain(ctx.db, domain);
+    if (mapped) {
+      const policy = await getOrgSsoPolicy(ctx.db, mapped.orgId);
+      if (policy.ssoRequired) {
+        const user = await findUserByEmail(ctx.db, email);
+        const operator = user ? await isOperator(ctx.db, user.id) : false;
+        if (!operator) {
+          return json(
+            {
+              error:
+                'Password sign-in is disabled for this organization. Use SSO instead.',
+              code: 'SSO_REQUIRED',
+            },
+            { status: 403 },
+          );
+        }
+      }
+    }
   }
 
   try {
@@ -1233,13 +1291,23 @@ export async function handleSignInSso(
       return json({ error: 'SSO not available' }, { status: 501 });
     }
 
+    let resolvedProviderId =
+      typeof body?.providerId === 'string' ? body.providerId.trim() : '';
+    const rawEmail = typeof body?.email === 'string' ? body.email : '';
+    const rawDomain = typeof body?.domain === 'string' ? body.domain : '';
+    const domain = normalizedDomainFrom({ email: rawEmail, domain: rawDomain });
+    if (!resolvedProviderId && domain) {
+      const mapped = await findVerifiedOrgSsoDomain(ctx.db, domain);
+      if (mapped?.providerId) {
+        resolvedProviderId = mapped.providerId;
+      }
+    }
+
     const ssoBody = {
       callbackURL,
-      ...(typeof body?.email === 'string' ? { email: body.email } : {}),
-      ...(typeof body?.domain === 'string' ? { domain: body.domain } : {}),
-      ...(typeof body?.providerId === 'string'
-        ? { providerId: body.providerId }
-        : {}),
+      ...(rawEmail ? { email: rawEmail } : {}),
+      ...(rawDomain ? { domain: rawDomain } : {}),
+      ...(resolvedProviderId ? { providerId: resolvedProviderId } : {}),
       ...(typeof body?.providerType === 'string'
         ? { providerType: body.providerType }
         : {}),
@@ -1342,6 +1410,264 @@ export async function handleListOrgDomains(
   return json({ orgId: gate.orgId, domains });
 }
 
+type RegisterSsoInput = {
+  providerId: string;
+  domain: string;
+  providerType: OrgSsoProviderType;
+  issuer?: string;
+  clientId?: string;
+  clientSecret?: string;
+  discoveryEndpoint?: string;
+  samlMetadataUrl?: string;
+};
+
+async function registerSsoWithBetterAuth(
+  ctx: AuthContext,
+  request: Request,
+  input: RegisterSsoInput,
+): Promise<Response> {
+  const payload: Record<string, unknown> = {
+    providerId: input.providerId,
+    domain: input.domain,
+  };
+  if (input.providerType === 'oidc') {
+    payload.oidcConfig = {
+      issuer: input.issuer,
+      clientId: input.clientId,
+      clientSecret: input.clientSecret,
+      pkce: true,
+      ...(input.discoveryEndpoint
+        ? { discoveryEndpoint: input.discoveryEndpoint }
+        : {}),
+      scopes: ['openid', 'email', 'profile'],
+    };
+  } else {
+    payload.samlConfig = {
+      metadata: input.samlMetadataUrl,
+    };
+  }
+  return ctx.auth.handler(
+    new Request(new URL('/sso/register', request.url), {
+      method: 'POST',
+      headers: request.headers,
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+export async function handleListOrgSso(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const gate = await requireOrgCapability(ctx, request, 'sso');
+  if (!gate.ok) return gate.response;
+  const [connections, domains, policy] = await Promise.all([
+    listOrgSsoConnections(ctx.db, gate.orgId),
+    listOrgSsoDomains(ctx.db, gate.orgId),
+    getOrgSsoPolicy(ctx.db, gate.orgId),
+  ]);
+  return json({
+    orgId: gate.orgId,
+    policy,
+    connections: connections.map((c) => ({
+      ...c,
+      hasSecret: Boolean(c.secretKey),
+      secretKey: undefined,
+    })),
+    domains,
+  });
+}
+
+export async function handleCreateOrgSsoConnection(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const gate = await requireOrgCapability(ctx, request, 'sso');
+  if (!gate.ok) return gate.response;
+  const body = await readJsonBody(request);
+  const providerType = parseOrgSsoProviderType(body?.providerType);
+  const providerId =
+    typeof body?.providerId === 'string'
+      ? body.providerId.trim().toLowerCase()
+      : '';
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const domain = normalizedDomainFrom({
+    domain: typeof body?.domain === 'string' ? body.domain : '',
+  });
+  const defaultRole =
+    typeof body?.defaultRole === 'string' && body.defaultRole.trim()
+      ? body.defaultRole.trim()
+      : ORG_ROLE_MEMBER;
+  if (!providerType || !providerId || !name || !domain) {
+    return json(
+      { error: 'providerType, providerId, name, and domain required' },
+      { status: 400 },
+    );
+  }
+  const issuer = typeof body?.issuer === 'string' ? body.issuer.trim() : '';
+  const clientId =
+    typeof body?.clientId === 'string' ? body.clientId.trim() : '';
+  const clientSecret =
+    typeof body?.clientSecret === 'string' ? body.clientSecret.trim() : '';
+  const discoveryEndpoint =
+    typeof body?.discoveryEndpoint === 'string'
+      ? body.discoveryEndpoint.trim()
+      : '';
+  const samlMetadataUrl =
+    typeof body?.samlMetadataUrl === 'string'
+      ? body.samlMetadataUrl.trim()
+      : '';
+  if (providerType === 'oidc' && (!issuer || !clientId || !clientSecret)) {
+    return json(
+      { error: 'issuer, clientId, and clientSecret required for OIDC' },
+      { status: 400 },
+    );
+  }
+  if (providerType === 'saml' && !samlMetadataUrl) {
+    return json(
+      { error: 'samlMetadataUrl required for SAML' },
+      { status: 400 },
+    );
+  }
+
+  const secretKey =
+    providerType === 'oidc' ? ssoSecretKey(gate.orgId, providerId) : null;
+  if (secretKey && clientSecret) {
+    await putSecret(secretKey, { value: clientSecret }, Bun.env, {
+      orgId: gate.orgId,
+      headers: request.headers,
+    });
+  }
+
+  const registerRes = await registerSsoWithBetterAuth(ctx, request, {
+    providerType,
+    providerId,
+    domain,
+    issuer,
+    clientId,
+    clientSecret,
+    discoveryEndpoint,
+    samlMetadataUrl,
+  });
+  if (!registerRes.ok) {
+    return forwardAuthFailure(registerRes, 'register sso provider failed');
+  }
+
+  const connection = await upsertOrgSsoConnection(ctx.db, {
+    providerId,
+    orgId: gate.orgId,
+    name,
+    providerType,
+    issuer: issuer || null,
+    clientId: clientId || null,
+    discoveryEndpoint: discoveryEndpoint || null,
+    samlMetadataUrl: samlMetadataUrl || null,
+    secretKey,
+    defaultRole,
+    roleMappingJson:
+      typeof body?.roleMappingJson === 'string' ? body.roleMappingJson : null,
+    enabled: body?.enabled !== false,
+  });
+  return json({
+    orgId: gate.orgId,
+    connection: { ...connection, hasSecret: Boolean(connection.secretKey) },
+  });
+}
+
+export async function handleDeleteOrgSsoConnection(
+  ctx: AuthContext,
+  request: Request,
+  path: string,
+): Promise<Response> {
+  const gate = await requireOrgCapability(ctx, request, 'sso');
+  if (!gate.ok) return gate.response;
+  const providerId = decodeURIComponent(
+    path.slice('/orgs/sso/connections/'.length),
+  ).trim();
+  if (!providerId)
+    return json({ error: 'providerId required' }, { status: 400 });
+  const connection = await getOrgSsoConnectionByProviderId(ctx.db, providerId);
+  if (!connection || connection.orgId !== gate.orgId) {
+    return json({ error: 'connection not found' }, { status: 404 });
+  }
+  const deleted = await deleteOrgSsoConnection(ctx.db, gate.orgId, providerId);
+  if (!deleted) return json({ error: 'connection not found' }, { status: 404 });
+  if (connection.secretKey) {
+    await deleteSecret(connection.secretKey, Bun.env, {
+      orgId: gate.orgId,
+      headers: request.headers,
+    });
+  }
+  return json({ orgId: gate.orgId, deleted: providerId });
+}
+
+export async function handleCreateOrgSsoDomain(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const gate = await requireOrgCapability(ctx, request, 'sso');
+  if (!gate.ok) return gate.response;
+  const body = await readJsonBody(request);
+  const domain = normalizedDomainFrom({
+    domain: typeof body?.domain === 'string' ? body.domain : '',
+  });
+  const providerId =
+    typeof body?.providerId === 'string' ? body.providerId.trim() : null;
+  if (!domain) return json({ error: 'domain required' }, { status: 400 });
+  const next = await upsertOrgSsoDomain(ctx.db, {
+    orgId: gate.orgId,
+    domain,
+    providerId,
+  });
+  return json({ orgId: gate.orgId, domain: next });
+}
+
+export async function handleVerifyOrgSsoDomain(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const gate = await requireOrgCapability(ctx, request, 'sso');
+  if (!gate.ok) return gate.response;
+  const body = await readJsonBody(request);
+  const domain = normalizedDomainFrom({
+    domain: typeof body?.domain === 'string' ? body.domain : '',
+  });
+  const token = typeof body?.token === 'string' ? body.token.trim() : '';
+  if (!domain || !token) {
+    return json({ error: 'domain and token required' }, { status: 400 });
+  }
+  const verified = await verifyOrgSsoDomain(ctx.db, gate.orgId, domain, token);
+  if (!verified) return json({ error: 'verification failed' }, { status: 400 });
+  return json({ orgId: gate.orgId, domain, verified: true });
+}
+
+export async function handleDeleteOrgSsoDomain(
+  ctx: AuthContext,
+  request: Request,
+  path: string,
+): Promise<Response> {
+  const gate = await requireOrgCapability(ctx, request, 'sso');
+  if (!gate.ok) return gate.response;
+  const domain = decodeURIComponent(path.slice('/orgs/sso/domains/'.length));
+  if (!domain.trim())
+    return json({ error: 'domain required' }, { status: 400 });
+  const deleted = await deleteOrgSsoDomain(ctx.db, gate.orgId, domain);
+  if (!deleted) return json({ error: 'domain not found' }, { status: 404 });
+  return json({ orgId: gate.orgId, deleted: domain.trim().toLowerCase() });
+}
+
+export async function handleUpdateOrgSsoPolicy(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const gate = await requireOrgCapability(ctx, request, 'sso');
+  if (!gate.ok) return gate.response;
+  const body = await readJsonBody(request);
+  const ssoRequired = body?.ssoRequired === true;
+  const policy = await setOrgSsoRequired(ctx.db, gate.orgId, ssoRequired);
+  return json({ orgId: gate.orgId, policy });
+}
+
 /** Exact method+path routes (path params handled separately). */
 export const AUTH_EXACT_ROUTES: ReadonlyArray<{
   method: string;
@@ -1367,6 +1693,31 @@ export const AUTH_EXACT_ROUTES: ReadonlyArray<{
     method: 'GET',
     path: '/orgs/domains',
     handle: (c, r) => handleListOrgDomains(c, r),
+  },
+  {
+    method: 'GET',
+    path: '/orgs/sso',
+    handle: (c, r) => handleListOrgSso(c, r),
+  },
+  {
+    method: 'POST',
+    path: '/orgs/sso/connections',
+    handle: (c, r) => handleCreateOrgSsoConnection(c, r),
+  },
+  {
+    method: 'POST',
+    path: '/orgs/sso/domains',
+    handle: (c, r) => handleCreateOrgSsoDomain(c, r),
+  },
+  {
+    method: 'POST',
+    path: '/orgs/sso/domains/verify',
+    handle: (c, r) => handleVerifyOrgSsoDomain(c, r),
+  },
+  {
+    method: 'PATCH',
+    path: '/orgs/sso/policy',
+    handle: (c, r) => handleUpdateOrgSsoPolicy(c, r),
   },
   { method: 'POST', path: '/sign-in', handle: (c, r) => handleSignIn(c, r) },
   { method: 'POST', path: '/sign-out', handle: (c, r) => handleSignOut(c, r) },
@@ -1450,6 +1801,7 @@ const RESERVED_ORG_SEGMENTS = new Set([
   'invites',
   'join-requests',
   'domains',
+  'sso',
 ]);
 
 export function matchOrgIdPath(path: string): boolean {
@@ -1471,4 +1823,16 @@ export function matchOrgInvitePath(path: string): boolean {
   if (!path.startsWith('/orgs/invites/')) return false;
   const rest = path.slice('/orgs/invites/'.length);
   return rest.length > 0 && !rest.includes('/');
+}
+
+export function matchOrgSsoConnectionPath(path: string): boolean {
+  if (!path.startsWith('/orgs/sso/connections/')) return false;
+  const rest = path.slice('/orgs/sso/connections/'.length);
+  return rest.length > 0 && !rest.includes('/');
+}
+
+export function matchOrgSsoDomainPath(path: string): boolean {
+  if (!path.startsWith('/orgs/sso/domains/')) return false;
+  const rest = path.slice('/orgs/sso/domains/'.length);
+  return rest.length > 0 && !rest.includes('/') && rest !== 'verify';
 }

@@ -3,6 +3,12 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import {
+  setOrgSsoRequired,
+  upsertOrgSsoConnection,
+  upsertOrgSsoDomain,
+  verifyOrgSsoDomain,
+} from '@agentos/core/builtins/auth/api/lib/sso-org-store';
+import {
   createTestDatabase,
   type TestDatabase,
 } from '@agentos/core/builtins/db-store/tests/pg-test-db';
@@ -33,6 +39,16 @@ const MOCK_SSO = {
   },
 };
 
+const MOCK_SSO_TWO = {
+  providerId: 'mock-saml',
+  domain: 'globex.com',
+  samlConfig: {
+    issuer: 'https://idp.globex.test/issuer',
+    entryPoint: 'https://idp.globex.test/login',
+    idpMetadata: {} as unknown,
+  } as unknown,
+};
+
 describe('auth SSO (Better Auth plugin)', () => {
   let testDb: TestDatabase;
   let ctx: Awaited<ReturnType<typeof createAuth>>;
@@ -47,9 +63,73 @@ describe('auth SSO (Better Auth plugin)', () => {
       appOrigin: 'http://localhost:5173',
       seedDemoUsers: true,
       ssoEnv: { trustedOrigins: IDP_ORIGIN },
-      ssoOptions: { defaultSSO: [MOCK_SSO] },
+      ssoOptions: {
+        defaultSSO: [MOCK_SSO, MOCK_SSO_TWO as unknown as typeof MOCK_SSO],
+      },
     });
     expect(ctx.ssoConfigured).toBe(true);
+  });
+
+  test('domain-routed SSO picks org provider and blocks password when required', async () => {
+    const orgA = await ctx.db.client.query<{ id: string }>(
+      `SELECT id FROM organizations WHERE name = $1 LIMIT 1`,
+      ['Demo Organization'],
+    );
+    const orgId = orgA.rows[0]!.id;
+    await upsertOrgSsoConnection(ctx.db, {
+      providerId: 'mock-oidc',
+      orgId,
+      name: 'Acme OIDC',
+      providerType: 'oidc',
+      issuer: IDP_ORIGIN,
+      clientId: 'mock-client',
+      discoveryEndpoint: `${IDP_ORIGIN}/.well-known/openid-configuration`,
+      samlMetadataUrl: null,
+      secretKey: null,
+      defaultRole: 'member',
+      roleMappingJson: null,
+      enabled: true,
+    });
+    const domain = await upsertOrgSsoDomain(ctx.db, {
+      orgId,
+      domain: 'acme.com',
+      providerId: 'mock-oidc',
+    });
+    await verifyOrgSsoDomain(
+      ctx.db,
+      orgId,
+      domain.domain,
+      domain.verificationToken,
+    );
+    await setOrgSsoRequired(ctx.db, orgId, true);
+
+    const start = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/sign-in/sso', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          callbackURL: 'http://localhost:5173/',
+          email: 'user@acme.com',
+        }),
+      }),
+    );
+    expect(start.status).toBe(200);
+    const body = (await start.json()) as { url?: string };
+    expect(body.url).toContain('/authorize');
+
+    const blockedPassword = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/sign-in', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'user@acme.com',
+          password: 'password123',
+        }),
+      }),
+    );
+    expect(blockedPassword.status).toBe(403);
   });
 
   test('POST /sign-in/sso returns IdP authorize URL', async () => {
