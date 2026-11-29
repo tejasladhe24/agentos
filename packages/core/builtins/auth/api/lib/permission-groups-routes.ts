@@ -13,7 +13,7 @@ import {
   deletePermissionGroup,
   getPermissionGroup,
   getPermissionGroupDetail,
-  listPermissionGroups,
+  listPermissionGroupDetails,
   removePermissionGroupMember,
   setGroupPermissions,
   updatePermissionGroup,
@@ -123,7 +123,7 @@ export async function handleListPermissionGroups(
 ): Promise<Response> {
   const gate = await requireAuthenticatedOrg(ctx, request);
   if (!gate.ok) return gate.response;
-  const groups = await listPermissionGroups(ctx.db, gate.orgId);
+  const groups = await listPermissionGroupDetails(ctx.db, gate.orgId);
   return json({ orgId: gate.orgId, groups });
 }
 

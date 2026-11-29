@@ -57,7 +57,7 @@
     {
       "id": "organization",
       "label": "Organization",
-      "description": "Manage organizations and assigned workspace roles.",
+      "description": "Manage organizations, permission groups, and membership roles.",
       "icon": "Buildings",
       "group": "Account",
       "keywords": [
@@ -68,6 +68,7 @@
         "roles",
         "rbac",
         "permissions",
+        "permission groups",
         "access",
         "auth"
       ],
@@ -78,9 +79,14 @@
           "hint": "switch change create update delete tenant workspace team org company"
         },
         {
+          "id": "permission-groups",
+          "label": "Permission groups",
+          "hint": "catalog resource action grant product access assign members policy"
+        },
+        {
           "id": "roles",
           "label": "Roles",
-          "hint": "rbac permissions assigned access admin member privileges"
+          "hint": "rbac fixed membership system_admin org_admin org_member defaults"
         },
         {
           "id": "members",

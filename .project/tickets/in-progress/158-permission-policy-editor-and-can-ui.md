@@ -1,6 +1,6 @@
 # 158 — Permission policy editor and `<Can>` UI boundary
 
-**Status:** todo  
+**Status:** in-progress  
 **Epic:** [154](./154-epic-canonical-rbac-permission-groups.md)
 
 ## Goal
@@ -36,11 +36,11 @@ Replace free-text permission editing with a **catalog-driven policy editor**, an
 
 ## Done when
 
-- [ ] Admins can build a group from resource/action pickers and assign users
-- [ ] `<Can>` exported and tested
-- [ ] At least one real Settings/manager surface uses `<Can>`
-- [ ] Free-text is no longer the only way to grant product permissions
-- [ ] `bun run ci` green
+- [x] Admins can build a group from resource/action pickers and assign users
+- [x] `<Can>` exported and tested
+- [x] At least one real Settings/manager surface uses `<Can>`
+- [x] Free-text is no longer the only way to grant product permissions
+- [x] `bun run ci` green
 
 ## Verify
 

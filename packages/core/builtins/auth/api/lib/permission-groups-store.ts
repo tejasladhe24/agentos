@@ -90,6 +90,23 @@ export async function listPermissionGroups(
   return result.rows;
 }
 
+/** List groups with rules + member ids (Settings policy editor). */
+export async function listPermissionGroupDetails(
+  db: AuthDb,
+  orgId: string,
+): Promise<PermissionGroupDetail[]> {
+  const groups = await listPermissionGroups(db, orgId);
+  return Promise.all(
+    groups.map(async (group) => {
+      const [permissions, memberUserIds] = await Promise.all([
+        listGroupPermissions(db, group.id),
+        listGroupMemberIds(db, group.id),
+      ]);
+      return { ...group, permissions, memberUserIds };
+    }),
+  );
+}
+
 export async function getPermissionGroup(
   db: AuthDb,
   orgId: string,

@@ -93,6 +93,12 @@ export type AccountRolesSectionProps = {
   /** All roles available in the organization. */
   availableRoles?: AccountRoleEntry[];
   isAdmin?: boolean;
+  /**
+   * When false (default for org admins), role permission editing is read-only.
+   * Product grants belong in Permission groups; advanced free-text is for
+   * system_admin role-default maintenance only (ticket 158).
+   */
+  allowAdvancedEdit?: boolean;
   busy?: boolean;
   onSaveRole?: (role: string, permissions: string[]) => Promise<void>;
   onDeleteRole?: (role: string) => Promise<void>;
@@ -135,10 +141,12 @@ export function AccountRolesSection({
   roles,
   availableRoles,
   isAdmin = false,
+  allowAdvancedEdit = false,
   busy = false,
   onSaveRole,
   onDeleteRole,
 }: AccountRolesSectionProps) {
+  const canEditRoles = Boolean(isAdmin && allowAdvancedEdit && onSaveRole);
   const [localError, setLocalError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -259,10 +267,18 @@ export function AccountRolesSection({
         <div className="flex flex-col gap-1">
           <FieldLegend>Roles</FieldLegend>
           <FieldDescription>
-            Roles available in this organization and their granted permissions.
+            Fixed membership and system roles with their default grants. Grant
+            product access with{' '}
+            <span className="font-medium text-foreground">
+              Permission groups
+            </span>{' '}
+            above
+            {canEditRoles
+              ? '; advanced free-text editing remains for platform operators.'
+              : '.'}
           </FieldDescription>
         </div>
-        {isAdmin && onSaveRole ? (
+        {canEditRoles ? (
           <Button
             type="button"
             size="sm"
@@ -280,7 +296,7 @@ export function AccountRolesSection({
             }}
           >
             <PlusIcon className="size-3.5" aria-hidden />
-            Create role
+            Advanced: create role
           </Button>
         ) : null}
       </div>
@@ -407,14 +423,16 @@ export function AccountRolesSection({
                   <TableRow>
                     <TableHead>Role</TableHead>
                     <TableHead>Permissions</TableHead>
-                    {isAdmin ? <TableHead className="w-12 text-right" /> : null}
+                    {canEditRoles ? (
+                      <TableHead className="w-12 text-right" />
+                    ) : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredRows.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={isAdmin ? 3 : 2}
+                        colSpan={canEditRoles ? 3 : 2}
                         className="py-6 text-center text-muted-foreground"
                       >
                         No matching roles.
@@ -445,7 +463,7 @@ export function AccountRolesSection({
                           <TableCell className="whitespace-normal text-muted-foreground">
                             {formatPermissionsSummary(entry.permissions)}
                           </TableCell>
-                          {isAdmin ? (
+                          {canEditRoles ? (
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger
@@ -463,21 +481,19 @@ export function AccountRolesSection({
                                   <DotsThreeIcon className="size-4" />
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  {onSaveRole ? (
-                                    <DropdownMenuItem
-                                      onClick={() => {
-                                        setLocalError(null);
-                                        setEditError(null);
-                                        setEditingRole(entry);
-                                        editForm.reset({
-                                          permissions:
-                                            entry.permissions.join(', '),
-                                        });
-                                      }}
-                                    >
-                                      Update role
-                                    </DropdownMenuItem>
-                                  ) : null}
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setLocalError(null);
+                                      setEditError(null);
+                                      setEditingRole(entry);
+                                      editForm.reset({
+                                        permissions:
+                                          entry.permissions.join(', '),
+                                      });
+                                    }}
+                                  >
+                                    Update role defaults
+                                  </DropdownMenuItem>
                                   {onDeleteRole ? (
                                     <>
                                       <DropdownMenuSeparator />
