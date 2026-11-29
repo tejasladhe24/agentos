@@ -82,9 +82,7 @@ export function AccountSecuritySection({
     >
       <FieldSet data-setting-entry="change-password">
         <FieldLegend>Security</FieldLegend>
-        <FieldDescription>
-          Change your password while signed in.
-        </FieldDescription>
+        <FieldDescription>Change your password</FieldDescription>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => {
             const disabled = busy || isSubmitting;
@@ -103,7 +101,7 @@ export function AccountSecuritySection({
                             Current password
                           </FieldLabel>
                           <FieldDescription>
-                            Verify your existing password first.
+                            Verify your existing password first
                           </FieldDescription>
                           {invalid ? (
                             <FieldError
@@ -145,7 +143,7 @@ export function AccountSecuritySection({
                           </FieldLabel>
                           <FieldDescription>
                             Choose a strong password you don&apos;t reuse
-                            elsewhere.
+                            elsewhere
                           </FieldDescription>
                           {invalid ? (
                             <FieldError
@@ -186,7 +184,7 @@ export function AccountSecuritySection({
                             Confirm password
                           </FieldLabel>
                           <FieldDescription>
-                            Re-enter your new password to confirm.
+                            Re-enter your new password to confirm
                           </FieldDescription>
                           {invalid ? (
                             <FieldError

@@ -37,16 +37,21 @@ import {
 } from '@agentos/ui/components/table';
 
 import type { AccountPermissionGroup } from '../lib/account-types';
-import { AccountPermissionGroupEditorDialog } from './account-permission-group-editor-dialog';
 import { AccountPermissionGroupMembersDialog } from './account-permission-group-members-dialog';
+import { AccountPermissionPolicyEditor } from './account-permission-policy-editor';
 import {
   formatPermissionsSummary,
+  partitionGroupPermissions,
   type AccountPermissionGroupsSectionProps,
   type GroupFormValues,
 } from './account-permission-groups-helpers';
 
 export type { AccountPermissionGroupsSectionProps };
 
+/**
+ * Auth Settings › Permissions — list groups, or open the full-page policy
+ * editor for create/edit (not a dialog).
+ */
 export function AccountPermissionGroupsSection({
   groups,
   catalog,
@@ -71,7 +76,6 @@ export function AccountPermissionGroupsSection({
   const [editorValues, setEditorValues] = useState<GroupFormValues>({
     name: '',
     description: '',
-    resource: catalog[0]?.resource ?? '',
     advancedPermissions: '',
   });
   const [editorSelectedActions, setEditorSelectedActions] = useState<string[]>(
@@ -98,6 +102,11 @@ export function AccountPermissionGroupsSection({
     return [...list].sort((a, b) => a.name.localeCompare(b.name));
   }, [groups, searchQuery]);
 
+  function closeEditor() {
+    setEditorOpen(false);
+    setEditing(null);
+  }
+
   function openCreate() {
     setEditing(null);
     setEditorShowAdvanced(false);
@@ -105,7 +114,6 @@ export function AccountPermissionGroupsSection({
     setEditorValues({
       name: '',
       description: '',
-      resource: catalog[0]?.resource ?? '',
       advancedPermissions: '',
     });
     setEditorSessionKey(`create-${Date.now()}`);
@@ -117,24 +125,15 @@ export function AccountPermissionGroupsSection({
     try {
       const detail = await onRefreshGroup(group.id);
       setEditing(detail);
-      const perms = detail.permissions ?? [];
-      const matchedResource =
-        catalog.find((r) => r.actions.some((a) => perms.includes(a.permission)))
-          ?.resource ??
-        catalog[0]?.resource ??
-        '';
-      const resourceActions =
-        catalog.find((r) => r.resource === matchedResource)?.actions ?? [];
-      const selected = resourceActions
-        .filter((a) => perms.includes(a.permission))
-        .map((a) => a.permission);
-      const leftovers = perms.filter((p) => !selected.includes(p));
+      const { selected, leftovers } = partitionGroupPermissions(
+        catalog,
+        detail.permissions ?? [],
+      );
       setEditorSelectedActions(selected);
       setEditorShowAdvanced(leftovers.length > 0);
       setEditorValues({
         name: detail.name,
         description: detail.description ?? '',
-        resource: matchedResource,
         advancedPermissions: leftovers.join(', '),
       });
       setEditorSessionKey(`edit-${detail.id}-${Date.now()}`);
@@ -179,6 +178,24 @@ export function AccountPermissionGroupsSection({
 
   const disabled = busy || pending;
 
+  if (editorOpen) {
+    return (
+      <AccountPermissionPolicyEditor
+        editing={editing}
+        catalog={catalog}
+        disabled={disabled}
+        sessionKey={editorSessionKey}
+        initialValues={editorValues}
+        initialSelectedActions={editorSelectedActions}
+        initialShowAdvanced={editorShowAdvanced}
+        onCancel={closeEditor}
+        onCreateGroup={onCreateGroup}
+        onUpdateGroup={onUpdateGroup}
+        onSetGroupPermissions={onSetGroupPermissions}
+      />
+    );
+  }
+
   return (
     <FieldSet
       data-slot="account-permission-groups"
@@ -188,10 +205,7 @@ export function AccountPermissionGroupsSection({
         <div className="flex flex-col gap-1">
           <FieldLegend>Permission groups</FieldLegend>
           <FieldDescription>
-            Grant product access by picking catalog resources and actions, then
-            assign groups to members. Membership roles stay fixed (
-            <span className="font-medium text-foreground">org_admin</span> /{' '}
-            <span className="font-medium text-foreground">org_member</span>).
+            Create customized access policies and assign them to members
           </FieldDescription>
         </div>
         {isAdmin ? (
@@ -213,10 +227,10 @@ export function AccountPermissionGroupsSection({
 
       <FieldGroup>
         {groups.length === 0 ? (
-          <FieldDescription>
+          <FieldDescription className="text-center pt-4">
             {isAdmin
-              ? 'No permission groups yet. Create one to grant product permissions beyond org_member defaults.'
-              : 'No permission groups in this organization.'}
+              ? 'No permission groups yet'
+              : 'No permission groups in this organization'}
           </FieldDescription>
         ) : (
           <div className="flex flex-col gap-3">
@@ -293,7 +307,7 @@ export function AccountPermissionGroupsSection({
                               disabled={disabled}
                               onClick={() => void openEdit(group)}
                             >
-                              Edit
+                              Edit policy
                             </Button>
                             <Button
                               type="button"
@@ -315,24 +329,6 @@ export function AccountPermissionGroupsSection({
           </div>
         )}
       </FieldGroup>
-
-      <AccountPermissionGroupEditorDialog
-        open={editorOpen}
-        editing={editing}
-        catalog={catalog}
-        disabled={disabled}
-        sessionKey={editorSessionKey}
-        initialValues={editorValues}
-        initialSelectedActions={editorSelectedActions}
-        initialShowAdvanced={editorShowAdvanced}
-        onOpenChange={(open) => {
-          setEditorOpen(open);
-          if (!open) setEditing(null);
-        }}
-        onCreateGroup={onCreateGroup}
-        onUpdateGroup={onUpdateGroup}
-        onSetGroupPermissions={onSetGroupPermissions}
-      />
 
       <AccountPermissionGroupMembersDialog
         key={membersGroup?.id ?? 'closed'}
@@ -360,7 +356,7 @@ export function AccountPermissionGroupsSection({
             <AlertDialogTitle>Delete permission group?</AlertDialogTitle>
             <AlertDialogDescription>
               Members lose these product grants immediately. This cannot be
-              undone.
+              undone
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

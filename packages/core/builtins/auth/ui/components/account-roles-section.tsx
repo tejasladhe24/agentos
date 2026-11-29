@@ -73,6 +73,7 @@ import {
 import { Textarea } from '@agentos/ui/components/textarea';
 
 import type { AccountRoleEntry } from '../lib/account-types';
+import { formatAccountLabel } from '../lib/format-account-label';
 
 const PROTECTED_ROLES = new Set([
   'system_admin',
@@ -271,11 +272,10 @@ export function AccountRolesSection({
             product access with{' '}
             <span className="font-medium text-foreground">
               Permission groups
-            </span>{' '}
-            above
+            </span>
             {canEditRoles
-              ? '; advanced free-text editing remains for platform operators.'
-              : '.'}
+              ? '; advanced free-text editing remains for platform operators'
+              : ''}
           </FieldDescription>
         </div>
         {canEditRoles ? (
@@ -450,7 +450,7 @@ export function AccountRolesSection({
                         >
                           <TableCell className="font-medium">
                             <div className="flex items-center gap-2">
-                              <span>{entry.role}</span>
+                              <span>{formatAccountLabel(entry.role)}</span>
                               {assigned ? (
                                 <CheckCircleIcon
                                   weight="fill"
@@ -473,7 +473,7 @@ export function AccountRolesSection({
                                       variant="ghost"
                                       size="icon-sm"
                                       disabled={disabled}
-                                      aria-label={`Actions for ${entry.role}`}
+                                      aria-label={`Actions for ${formatAccountLabel(entry.role)}`}
                                       data-slot="role-row-actions"
                                     />
                                   }
@@ -547,7 +547,7 @@ export function AccountRolesSection({
             <DialogHeader>
               <DialogTitle>Create role</DialogTitle>
               <DialogDescription>
-                Define a role name and comma-separated permissions.
+                Define a role name and comma-separated permissions
               </DialogDescription>
             </DialogHeader>
             <createForm.Subscribe selector={(state) => state.isSubmitting}>
@@ -609,8 +609,7 @@ export function AccountRolesSection({
                               aria-invalid={invalid || undefined}
                             />
                             <FieldDescription>
-                              Comma- or newline-separated permission
-                              identifiers.
+                              Comma- or newline-separated permission identifiers
                             </FieldDescription>
                             {invalid ? (
                               <FieldError
@@ -666,9 +665,12 @@ export function AccountRolesSection({
             className="flex flex-col gap-4"
           >
             <DialogHeader>
-              <DialogTitle>Update role: {editingRole?.role}</DialogTitle>
+              <DialogTitle>
+                Update role:{' '}
+                {editingRole ? formatAccountLabel(editingRole.role) : null}
+              </DialogTitle>
               <DialogDescription>
-                Edit the permissions granted to this role.
+                Edit the permissions granted to this role
               </DialogDescription>
             </DialogHeader>
             <editForm.Subscribe selector={(state) => state.isSubmitting}>
@@ -698,8 +700,7 @@ export function AccountRolesSection({
                               aria-invalid={invalid || undefined}
                             />
                             <FieldDescription>
-                              Comma- or newline-separated permission
-                              identifiers.
+                              Comma- or newline-separated permission identifiers
                             </FieldDescription>
                             {invalid ? (
                               <FieldError
@@ -745,7 +746,7 @@ export function AccountRolesSection({
               Delete role &ldquo;{deletingRole}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes all permission grants for this role.
+              This removes all permission grants for this role
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

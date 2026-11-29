@@ -6,6 +6,8 @@ import {
   resendVerificationEmail,
   signInWithEmail,
   signUpWithEmail,
+  startImpersonation,
+  stopImpersonation,
 } from '@agentos/core/shell/lib';
 
 type Call = { url: string; body: unknown };
@@ -123,5 +125,38 @@ describe('auth client (email verification)', () => {
 
     mockFetch(404, { error: 'invite not found' });
     expect(await fetchInvitePreview('gone')).toBeNull();
+  });
+
+  test('startImpersonation and stopImpersonation hit auth routes', async () => {
+    mockFetch(200, {
+      user: { id: 'u2', email: 'target@example.com', name: 'Target' },
+      roles: ['org_member'],
+      orgId: 'org-1',
+      orgs: [{ id: 'org-1', name: 'Acme', role: 'org_member' }],
+      impersonating: true,
+      actorUserId: 'u1',
+      actor: { id: 'u1', email: 'admin@example.com', name: 'Admin' },
+    });
+    const started = await startImpersonation('u2');
+    expect(started.impersonating).toBe(true);
+    expect(started.actorUserId).toBe('u1');
+    expect(calls.at(-1)).toEqual({
+      url: '/api/ext/auth/impersonation/start',
+      body: { userId: 'u2' },
+    });
+
+    calls = [];
+    mockFetch(200, {
+      user: { id: 'u1', email: 'admin@example.com', name: 'Admin' },
+      roles: ['system_admin'],
+      orgId: 'org-1',
+      orgs: [],
+      impersonating: false,
+      actorUserId: null,
+      actor: null,
+    });
+    const stopped = await stopImpersonation();
+    expect(stopped.impersonating).toBe(false);
+    expect(calls[0]?.url).toBe('/api/ext/auth/impersonation/stop');
   });
 });

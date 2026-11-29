@@ -1,6 +1,6 @@
 # 160 — User impersonation (system admin + org admin)
 
-**Status:** todo  
+**Status:** in-progress  
 **Epic:** [154](./154-epic-canonical-rbac-permission-groups.md)
 
 ## Goal
@@ -51,18 +51,32 @@ Let authorized admins **impersonate** a concrete user: the session acts **as the
 
 ## Done when
 
-- [ ] Start/stop APIs + session shape
-- [ ] `system_admin` can impersonate any org admin/member; `org_admin` only same-org `org_member`s
-- [ ] Cross-org / peer-admin / system-admin targets rejected for `org_admin`
-- [ ] Permission checks and Shell UI match the target user
-- [ ] Banner + stop control
-- [ ] Audit entries written
-- [ ] Tests: scope matrix; nested start rejected; stop restores actor
-- [ ] Docs: impersonation vs enter-org; who can impersonate whom
-- [ ] `bun run ci` green
+- [x] Start/stop APIs + session shape
+- [x] `system_admin` can impersonate any org admin/member; `org_admin` only same-org `org_member`s
+- [x] Cross-org / peer-admin / system-admin targets rejected for `org_admin`
+- [x] Permission checks and Shell UI match the target user
+- [x] Banner + stop control
+- [x] Audit entries written
+- [x] Tests: scope matrix; nested start rejected; stop restores actor
+- [x] Docs: impersonation vs enter-org; who can impersonate whom
+- [x] `bun run ci` green
 
 ## Verify
 
 - As `system_admin`, impersonate an `org_member` with a limited group → UI/API match that user
 - As `org_admin`, impersonate an `org_member` in the same org → success; attempt another org or peer `org_admin` → 403
 - Stop → actor capabilities restored without re-login
+
+## As built
+
+- **`api/lib/impersonation.ts`:** DIY session swap (no Better Auth admin ACL). Ensures `session.impersonatedBy`; `authorizeImpersonation` enforces the actor matrix; `handleStartImpersonation` / `handleStopImpersonation` update `session.userId` + `impersonatedBy`, reject nested start, write `auth.impersonation.start` / `stop` audit. Idle hint: `IMPERSONATION_IDLE_SECONDS` (1h) documented in code.
+- **`routes.ts`:** Exact routes `POST /impersonation/start` + `/stop`. Session payload adds `impersonating`, `actorUserId`, `actor` while target fills `user` / `roles` / org context.
+- **Shell:** `ImpersonationBanner` (“Viewing as …” + Stop) in `shell-root`; `auth-api` start/stop helpers + session parsing; members **View as** gated by `canImpersonateMember` (`account-impersonation.ts` → reload after start).
+- **Tests:** `impersonation.test.ts` (system_admin → org_member; org_member denied; org_admin same-org member vs peer admin; nested start rejected; stop restores). Shell `auth-api.test.ts` covers client helpers.
+- **Docs:** `.project/docs/builtins.md` + `concepts.md` — impersonation vs operator enter-org; who may impersonate whom; session shape.
+
+### Co-landed Auth Settings polish (same PR)
+
+- Dedicated **Permissions** policy editor page (catalog Field/Checkbox, no cards; dialog removed).
+- Dedicated **SSO** Settings page (`meta.settings` + `ShieldCheck` icon); org page keeps orgs/roles/members only.
+- `formatAccountLabel` for roles/providers in badges + Base UI Select `items` maps; SSO mutations refresh SSO state (policy select no longer stuck).

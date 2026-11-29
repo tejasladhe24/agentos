@@ -7,10 +7,14 @@ import type {
   AccountSessionView,
 } from './account-types';
 
-export type AuthSettingsSectionId = 'profile' | 'organization';
+export type AuthSettingsSectionId =
+  'profile' | 'organization' | 'permissions' | 'sso';
 
 export function parseAuthSettingsSection(raw: string): AuthSettingsSectionId {
   if (raw === 'organization' || raw === 'roles') return 'organization';
+  if (raw === 'permissions' || raw === 'permission-groups')
+    return 'permissions';
+  if (raw === 'sso') return 'sso';
   return 'profile';
 }
 
@@ -24,6 +28,9 @@ export function parseSession(body: string): AccountSessionView {
     orgs: data.orgs ?? [],
     isSystemAdmin,
     isOperator: isSystemAdmin,
+    impersonating: data.impersonating === true,
+    actorUserId: data.actorUserId ?? null,
+    actor: data.actor ?? null,
     tenancy: data.tenancy,
     joinCandidate: data.joinCandidate ?? null,
     pendingJoinRequest: data.pendingJoinRequest ?? null,

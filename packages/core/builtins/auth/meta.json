@@ -17,7 +17,7 @@
     {
       "id": "profile",
       "label": "Profile",
-      "description": "Manage your account identity, password, and active session.",
+      "description": "Manage your account identity, password, and active session",
       "icon": "User",
       "group": "Account",
       "keywords": [
@@ -57,7 +57,7 @@
     {
       "id": "organization",
       "label": "Organization",
-      "description": "Manage organizations, permission groups, and membership roles.",
+      "description": "Manage organizations, membership roles, and members",
       "icon": "Buildings",
       "group": "Account",
       "keywords": [
@@ -67,9 +67,6 @@
         "workspace",
         "roles",
         "rbac",
-        "permissions",
-        "permission groups",
-        "access",
         "auth"
       ],
       "entries": [
@@ -77,11 +74,6 @@
           "id": "organizations",
           "label": "Organizations",
           "hint": "switch change create update delete tenant workspace team org company"
-        },
-        {
-          "id": "permission-groups",
-          "label": "Permission groups",
-          "hint": "catalog resource action grant product access assign members policy"
         },
         {
           "id": "roles",
@@ -92,6 +84,69 @@
           "id": "members",
           "label": "Members",
           "hint": "users team staff org members role remove invite"
+        }
+      ]
+    },
+    {
+      "id": "permissions",
+      "label": "Permissions",
+      "description": "Build catalog-driven permission groups and assign product access",
+      "icon": "Key",
+      "group": "Account",
+      "keywords": [
+        "permissions",
+        "permission groups",
+        "policy",
+        "catalog",
+        "rbac",
+        "access",
+        "grants",
+        "auth"
+      ],
+      "entries": [
+        {
+          "id": "permission-groups",
+          "label": "Permission groups",
+          "hint": "catalog resource action grant product access assign members policy editor"
+        },
+        {
+          "id": "policy-editor",
+          "label": "Policy editor",
+          "hint": "create edit permission group catalog actions select all"
+        }
+      ]
+    },
+    {
+      "id": "sso",
+      "label": "SSO",
+      "description": "Configure single sign-on providers, domain routing, and sign-in policy",
+      "icon": "ShieldCheck",
+      "group": "Account",
+      "keywords": [
+        "sso",
+        "oidc",
+        "saml",
+        "identity",
+        "idp",
+        "domain",
+        "federated",
+        "auth"
+      ],
+      "entries": [
+        {
+          "id": "sso-policy",
+          "label": "Sign-in policy",
+          "hint": "require sso password allowed enforcement verified domains"
+        },
+        {
+          "id": "sso-connections",
+          "label": "Connections",
+          "hint": "oidc saml provider issuer client secret metadata"
+        },
+        {
+          "id": "sso-domains",
+          "label": "Domain routing",
+          "hint": "map verify dns txt email domain discovery"
         }
       ]
     }

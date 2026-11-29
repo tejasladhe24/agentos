@@ -64,6 +64,11 @@ import {
   setOrgMemberRole,
   updateOrganization,
 } from './org-store';
+import {
+  handleImpersonationStart,
+  handleImpersonationStop,
+  readImpersonatedBy,
+} from './impersonation';
 import { cacheGetAllowed, cacheSetAllowed } from './permission-cache';
 import { loadPermissionCatalog } from './permission-catalog';
 import {
@@ -141,6 +146,19 @@ async function sessionPayload(ctx: AuthContext, session: AuthSession) {
 
   const pendingJoin = await findPendingOrgJoinForUser(ctx, session.user.id);
 
+  const actorUserId = await readImpersonatedBy(ctx, session);
+  let actor: { id: string; email: string; name: string } | null = null;
+  if (actorUserId) {
+    const actorRow = await ctx.db.client.query<{
+      id: string;
+      email: string;
+      name: string;
+    }>(`SELECT id, email, name FROM "user" WHERE id = $1 LIMIT 1`, [
+      actorUserId,
+    ]);
+    actor = actorRow.rows[0] ?? { id: actorUserId, email: '', name: '' };
+  }
+
   return {
     user: {
       id: session.user.id,
@@ -160,6 +178,9 @@ async function sessionPayload(ctx: AuthContext, session: AuthSession) {
     tenancy: ctx.tenancy,
     joinCandidate,
     pendingJoinRequest: pendingJoin,
+    impersonating: Boolean(actorUserId),
+    actorUserId: actorUserId ?? null,
+    actor,
   };
 }
 
@@ -1009,7 +1030,10 @@ export async function handleListRoles(
   const gate = await requireAuthenticatedOrg(ctx, request);
   if (!gate.ok) return gate.response;
   const roles = await listRoles(ctx.db);
-  const permissions = await listRolePermissions(ctx.db);
+  const roleSet = new Set(roles);
+  const permissions = (await listRolePermissions(ctx.db)).filter((row) =>
+    roleSet.has(row.role),
+  );
   return json({ roles, permissions });
 }
 
@@ -1843,6 +1867,16 @@ export const AUTH_EXACT_ROUTES: ReadonlyArray<{
     method: 'POST',
     path: '/permissions/check',
     handle: (c, r) => handlePermissionsCheck(c, r),
+  },
+  {
+    method: 'POST',
+    path: '/impersonation/start',
+    handle: (c, r) => handleImpersonationStart(c, r, sessionPayload),
+  },
+  {
+    method: 'POST',
+    path: '/impersonation/stop',
+    handle: (c, r) => handleImpersonationStop(c, r, sessionPayload),
   },
   { method: 'GET', path: '/roles', handle: (c, r) => handleListRoles(c, r) },
   {

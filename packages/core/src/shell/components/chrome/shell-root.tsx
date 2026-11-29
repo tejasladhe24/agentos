@@ -36,6 +36,7 @@ import { TopBar } from '../ui-contribs/top-bar';
 import { ActivityBar } from './activity-bar';
 import { ChatPanel } from './chat-panel';
 import { CommandPalette } from './command-palette';
+import { ImpersonationBanner } from './impersonation-banner';
 import { MainCanvas } from './main-canvas';
 import '@agentos/ui/globals.css';
 
@@ -197,6 +198,7 @@ export function ShellRoot({
             activeView={activeViewProp}
             contributions={contributionsProp}
           />
+          <ImpersonationBanner />
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <ActivityBar />
             <ResizablePanelGroup

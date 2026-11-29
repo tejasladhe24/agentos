@@ -76,14 +76,14 @@ export function AccountProfileSection({
       <FieldSet>
         <FieldLegend>Profile</FieldLegend>
         <FieldDescription>
-          Your account identity across this workspace.
+          Your account identity across this workspace
         </FieldDescription>
         <FieldGroup>
           <Field orientation="responsive" data-setting-entry="email">
             <FieldContent>
               <FieldLabel htmlFor="account-email">Email</FieldLabel>
               <FieldDescription>
-                Used to sign in and receive workspace notifications.
+                Used to sign in and receive workspace notifications
               </FieldDescription>
             </FieldContent>
             <Input
@@ -118,7 +118,7 @@ export function AccountProfileSection({
                             </FieldLabel>
                             <FieldDescription>
                               Shown to teammates in activity logs and
-                              organizations.
+                              organizations
                             </FieldDescription>
                             {fieldInvalid ? (
                               <FieldError

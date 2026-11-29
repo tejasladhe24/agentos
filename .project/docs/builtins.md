@@ -155,9 +155,24 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 | `POST` | `/api/ext/auth/orgs`        | Create org (creator → `org_admin`, becomes active; blocked when `tenancy.orgs === 'single'` and an org exists) |
 | `POST` | `/api/ext/auth/orgs/switch` | `{ orgId }` — membership required                                                                              |
 
-`GET /session` includes `orgId`, `orgs: { id, name, role }[]`, and `isSystemAdmin` (deprecated alias `isOperator`). Kit: `requireOrg()` / `requireSystemAdmin()` (alias `requireOperator`) from `@agentos/core/api/auth`.
+`GET /session` includes `orgId`, `orgs: { id, name, role }[]`, and `isSystemAdmin` (deprecated alias `isOperator`). When impersonating (ticket 160): `impersonating: true`, `actorUserId`, and `actor` (real admin); `user` / `roles` / org context are the **target**. Kit: `requireOrg()` / `requireSystemAdmin()` (alias `requireOperator`) from `@agentos/core/api/auth`.
 
 **Fixed roles (ticket 155):** `system_admin` (deployment-wide `user_roles`), `org_admin`, `org_member` (org membership). Public-link claim `external_viewer` is a **token purpose**, not membership. Legacy rows migrate on boot (`operator`/`admin` → `system_admin`; `owner`/`admin` → `org_admin`; `member`/`viewer`/`reviewer`/`sales` → `org_member`). SSO IdP claims must map to these fixed roles; optional permission-group ids via connection `roleMappingJson` (ticket 157).
+
+**User impersonation (ticket 160)** — act **as a concrete user** (same membership, permission groups, and UI). Distinct from **operator enter-org** (`POST /orgs/switch` without membership + `auth.operator.enter_org` audit): enter-org only changes active org context for a `system_admin`; it does not swap identity.
+
+| Actor          | May impersonate                                    |
+| -------------- | -------------------------------------------------- |
+| `system_admin` | Any non–`system_admin` user                        |
+| `org_admin`    | Same-org `org_member` only (not peer `org_admin`s) |
+| `org_member`   | Never                                              |
+
+| Method | Path                                | Role                                                           |
+| ------ | ----------------------------------- | -------------------------------------------------------------- |
+| `POST` | `/api/ext/auth/impersonation/start` | `{ userId }` — gated by the table above; nested start rejected |
+| `POST` | `/api/ext/auth/impersonation/stop`  | Restore actor session                                          |
+
+Audit: `auth.impersonation.start` / `auth.impersonation.stop` (actor email, target, orgId, actorRole). Auth Settings › Organization › Members offers **View as**; Shell shows a persistent banner with **Stop**.
 
 **Role admin APIs** (require `org_admin` + `orgAdminCan` capability, or `system_admin`; permission `auth.roles.manage` is seeded on `system_admin` / `org_admin`):
 
@@ -170,7 +185,7 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 | `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets                             |
 | `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants (`orgAdminCan: roles` + `auth.roles.manage`) |
 
-**Permission groups (tickets 157–159)** — org-scoped named rule sets (product/app access). Mutating APIs require `system_admin` or `org_admin` with `orgAdminCan` including `roles` (and `auth.roles.manage`). Group create/update/delete and membership/rule changes are audited and **invalidate** the soft-fail permission cache for affected users. Auth Settings › Organization ships a catalog-driven editor (resource → actions); free-text role permission editing is advanced/operator-only. UI surfaces gate with `<Can>` / `useCan` from `@agentos/core/client`. Sensitive builtin routes enforce the same catalog strings via `requirePermissions` / `checkPermission` (ticket 159).
+**Permission groups (tickets 157–159)** — org-scoped named rule sets (product/app access). Mutating APIs require `system_admin` or `org_admin` with `orgAdminCan` including `roles` (and `auth.roles.manage`). Group create/update/delete and membership/rule changes are audited and **invalidate** the soft-fail permission cache for affected users. Auth Settings › **Permissions** is a dedicated page with a full-page catalog-driven policy editor (resource → actions across extensions); free-text role permission editing remains advanced/operator-only under Organization › Roles. UI surfaces gate with `<Can>` / `useCan` from `@agentos/core/client`. Sensitive builtin routes enforce the same catalog strings via `requirePermissions` / `checkPermission` (ticket 159).
 
 | Method   | Path                                                  | Role                                                       |
 | -------- | ----------------------------------------------------- | ---------------------------------------------------------- |

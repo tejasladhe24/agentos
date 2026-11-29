@@ -1,19 +1,12 @@
 import { FieldSeparator } from '@agentos/ui/components/field';
 import { AccountMembersSection } from './account-members-section';
 import { AccountOrganizationSection } from './account-organization-section';
-import { AccountPermissionGroupsSection } from './account-permission-groups-section';
 import { AccountRolesSection } from './account-roles-section';
-import { AccountSsoSection } from './account-sso-section';
 import type {
   AccountOrgInvite,
   AccountOrgMember,
-  AccountPermissionCatalogResource,
-  AccountPermissionGroup,
   AccountRoleEntry,
   AccountSessionView,
-  AccountSsoConnection,
-  AccountSsoDomain,
-  AccountSsoPolicy,
 } from '../lib/account-types';
 
 type Props = {
@@ -21,16 +14,10 @@ type Props = {
   isAdmin: boolean;
   canCreateOrg: boolean;
   canSwitchOrg: boolean;
-  canManageSso: boolean;
   busy: boolean;
   availableRoles: AccountRoleEntry[];
-  permissionGroups: AccountPermissionGroup[];
-  permissionCatalog: AccountPermissionCatalogResource[];
   members: AccountOrgMember[];
   invites: AccountOrgInvite[];
-  ssoConnections: AccountSsoConnection[];
-  ssoDomains: AccountSsoDomain[];
-  ssoPolicy: AccountSsoPolicy | null;
   onCreateOrg: (name: string) => Promise<void>;
   onSwitchOrg: (orgId: string) => Promise<void>;
   onUpdateOrg: (orgId: string, name: string) => Promise<void>;
@@ -38,57 +25,12 @@ type Props = {
   onRequestJoin: (orgId: string) => Promise<void>;
   onSaveRole: (role: string, permissions: string[]) => Promise<void>;
   onDeleteRole: (role: string) => Promise<void>;
-  onRefreshPermissionGroup: (
-    groupId: string,
-  ) => Promise<AccountPermissionGroup>;
-  onCreatePermissionGroup: (input: {
-    name: string;
-    description?: string;
-    permissions: string[];
-  }) => Promise<AccountPermissionGroup>;
-  onUpdatePermissionGroup: (
-    groupId: string,
-    input: { name?: string; description?: string | null },
-  ) => Promise<void>;
-  onSetPermissionGroupPermissions: (
-    groupId: string,
-    permissions: string[],
-  ) => Promise<void>;
-  onDeletePermissionGroup: (groupId: string) => Promise<void>;
-  onAddPermissionGroupMember: (
-    groupId: string,
-    userId: string,
-  ) => Promise<void>;
-  onRemovePermissionGroupMember: (
-    groupId: string,
-    userId: string,
-  ) => Promise<void>;
   onInviteMember: (input: { email: string; role: string }) => Promise<void>;
   onRevokeInvite: (inviteId: string) => Promise<void>;
   onChangeMemberRole: (userId: string, role: string) => Promise<void>;
   onRemoveMember: (userId: string) => Promise<void>;
-  onCreateSsoConnection: (input: {
-    name: string;
-    providerId: string;
-    providerType: 'oidc' | 'saml';
-    domain: string;
-    issuer?: string;
-    clientId?: string;
-    clientSecret?: string;
-    samlMetadataUrl?: string;
-    defaultRole?: string;
-  }) => Promise<void>;
-  onDeleteSsoConnection: (providerId: string) => Promise<void>;
-  onAddSsoDomain: (input: {
-    domain: string;
-    providerId?: string;
-  }) => Promise<void>;
-  onVerifySsoDomain: (input: {
-    domain: string;
-    token: string;
-  }) => Promise<void>;
-  onDeleteSsoDomain: (domain: string) => Promise<void>;
-  onSetSsoRequired: (required: boolean) => Promise<void>;
+  onImpersonate?: (userId: string) => Promise<void>;
+  canImpersonateMember?: (member: AccountOrgMember) => boolean;
 };
 
 export function AccountOrganizationSettingsSection(props: Props) {
@@ -108,21 +50,6 @@ export function AccountOrganizationSettingsSection(props: Props) {
         onUpdateOrg={props.onUpdateOrg}
         onDeleteOrg={props.onDeleteOrg}
         onRequestJoin={props.onRequestJoin}
-      />
-      <FieldSeparator />
-      <AccountPermissionGroupsSection
-        groups={props.permissionGroups}
-        catalog={props.permissionCatalog}
-        members={props.members}
-        isAdmin={props.isAdmin}
-        busy={props.busy}
-        onRefreshGroup={props.onRefreshPermissionGroup}
-        onCreateGroup={props.onCreatePermissionGroup}
-        onUpdateGroup={props.onUpdatePermissionGroup}
-        onSetGroupPermissions={props.onSetPermissionGroupPermissions}
-        onDeleteGroup={props.onDeletePermissionGroup}
-        onAddMember={props.onAddPermissionGroupMember}
-        onRemoveMember={props.onRemovePermissionGroupMember}
       />
       <FieldSeparator />
       <AccountRolesSection
@@ -149,24 +76,9 @@ export function AccountOrganizationSettingsSection(props: Props) {
         onRevokeInvite={props.onRevokeInvite}
         onChangeMemberRole={props.onChangeMemberRole}
         onRemoveMember={props.onRemoveMember}
+        onImpersonate={props.onImpersonate}
+        canImpersonateMember={props.canImpersonateMember}
       />
-      {props.canManageSso ? (
-        <>
-          <FieldSeparator />
-          <AccountSsoSection
-            busy={props.busy}
-            connections={props.ssoConnections}
-            domains={props.ssoDomains}
-            policy={props.ssoPolicy}
-            onCreateConnection={props.onCreateSsoConnection}
-            onDeleteConnection={props.onDeleteSsoConnection}
-            onAddDomain={props.onAddSsoDomain}
-            onVerifyDomain={props.onVerifySsoDomain}
-            onDeleteDomain={props.onDeleteSsoDomain}
-            onSetSsoRequired={props.onSetSsoRequired}
-          />
-        </>
-      ) : null}
     </>
   );
 }
