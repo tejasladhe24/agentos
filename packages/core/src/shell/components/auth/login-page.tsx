@@ -15,17 +15,29 @@ import {
   toFieldErrors,
 } from '@agentos/core/client/lib/form-errors';
 import {
+  EmailNotVerifiedError,
   navigateApp,
   readNextParam,
+  readVerifyParam,
   signInWithEmail,
+  type VerifyLinkOutcome,
 } from '@agentos/core/shell/lib';
 import { AuthFormCard, AuthFormPanel } from './auth-form-card';
 import { AuthPublicLayout } from './auth-public-layout';
+import { ResendVerificationButton } from './resend-verification-button';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
 });
+
+const VERIFY_NOTICE: Record<VerifyLinkOutcome, string> = {
+  already: 'Your email is verified. Sign in to continue.',
+  expired:
+    'That verification link has expired. Sign in with your email to get a new one.',
+  invalid:
+    'That verification link is invalid or was already used. Sign in with your email to get a new one.',
+};
 
 export type LoginPageBranding = {
   appName: string;
@@ -47,7 +59,10 @@ export function LoginPage({
   search = typeof window !== 'undefined' ? window.location.search : '',
   branding = { appName: 'AgentOS' },
 }: LoginPageProps) {
+  const verifyOutcome = readVerifyParam(search);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Set when sign-in was refused because this address is not verified yet. */
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
   const form = useForm({
     defaultValues: {
@@ -59,11 +74,16 @@ export function LoginPage({
     },
     onSubmit: async ({ value }) => {
       setSubmitError(null);
+      setUnverifiedEmail(null);
       try {
         await signInWithEmail(value.email.trim(), value.password);
         const next = readNextParam(search) ?? afterSignInPath;
         navigateApp(next);
       } catch (err) {
+        if (err instanceof EmailNotVerifiedError) {
+          setUnverifiedEmail(err.email);
+          return;
+        }
         setSubmitError(err instanceof Error ? err.message : 'Sign-in failed');
       }
     },
@@ -97,6 +117,14 @@ export function LoginPage({
                   Login to your {branding.appName} account
                 </p>
               </div>
+              {verifyOutcome && !unverifiedEmail ? (
+                <FieldDescription
+                  role="status"
+                  className="text-center text-foreground"
+                >
+                  {VERIFY_NOTICE[verifyOutcome]}
+                </FieldDescription>
+              ) : null}
               <form.Field name="email">
                 {(field) => {
                   const invalid = isFieldInvalid(field.state.meta);
@@ -168,6 +196,15 @@ export function LoginPage({
                   );
                 }}
               </form.Field>
+              {unverifiedEmail ? (
+                <Field>
+                  <FieldDescription className="text-center">
+                    Verify your email address to sign in. Check{' '}
+                    {unverifiedEmail} for the verification link.
+                  </FieldDescription>
+                  <ResendVerificationButton email={unverifiedEmail} />
+                </Field>
+              ) : null}
               {submitError ? <FieldError>{submitError}</FieldError> : null}
               <form.Subscribe selector={(state) => state.isSubmitting}>
                 {(isSubmitting) => (

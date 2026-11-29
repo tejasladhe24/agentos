@@ -10,6 +10,7 @@ import {
   normalizePathname,
   readNextParam,
   readResetToken,
+  readVerifyParam,
   registerAppNavigator,
   type PublicExtensionRoute,
 } from '@agentos/core/shell/lib';
@@ -71,6 +72,11 @@ describe('auth routes', () => {
     expect(readNextParam('?next=https://evil')).toBeNull();
     expect(readNextParam('?next=%2F%2Fevil.example')).toBeNull();
     expect(readNextParam('?next=%2F%5Cevil.example')).toBeNull();
+    expect(readVerifyParam('?verify=already')).toBe('already');
+    expect(readVerifyParam('?verify=expired&next=%2F')).toBe('expired');
+    expect(readVerifyParam('?verify=invalid')).toBe('invalid');
+    expect(readVerifyParam('?verify=<script>')).toBeNull();
+    expect(readVerifyParam('')).toBeNull();
     expect(readResetToken('?token=abc')).toBe('abc');
   });
 

@@ -164,8 +164,9 @@ Agents must never promote tickets to `done/` themselves.
 144. Remove direct cross-extension calls from extension UIs (`host.auth` / `host.notifications` / `host.files`)
 145. Shell and extension performance: HITL events, lazy frames, theme without reload
 146. UI and code consistency cleanup (tech debt audit)
+147. Auth: email verification for email/password sign-up
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**121**, **123**–**126**, **140**–**146**. `in-progress/` — **136**–**139** (merged to `dev`; unchecked "Done when" boxes pending reconciliation).
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**121**, **123**–**126**, **140**–**146**. `in-progress/` — **136**–**139** (merged to `dev`; unchecked "Done when" boxes pending reconciliation), **147** (PR open).
 
 **Event bus / tech debt (audit):** **141** first (events auth), then **142** (Shell-brokered bus) → **143** (drop `BroadcastChannel`) and **144** (drop direct cross-extension calls). **145** (performance) can start after **142**. **146** (consistency) after **143** and **144** to avoid file-move conflicts.
 

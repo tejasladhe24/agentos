@@ -21,15 +21,41 @@ export type AuthSessionOk = {
   orgs: AuthOrgMembership[];
 };
 
-async function parseError(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { error?: string; message?: string };
-    if (body.error) return body.error;
-    if (body.message) return body.message;
-  } catch {
-    /* ignore */
+/** Sign-in refused because the account has not confirmed its email yet. */
+export class EmailNotVerifiedError extends Error {
+  readonly email: string;
+
+  constructor(email: string) {
+    super('Verify your email address to sign in.');
+    this.name = 'EmailNotVerifiedError';
+    this.email = email;
   }
-  return `Request failed (${res.status})`;
+}
+
+export type SignUpResult =
+  | { verificationRequired: true; email: string }
+  | { verificationRequired: false; session: AuthSessionOk };
+
+async function parseErrorBody(
+  res: Response,
+): Promise<{ message: string; code?: string }> {
+  try {
+    const body = (await res.json()) as {
+      error?: string;
+      message?: string;
+      code?: string;
+    };
+    return {
+      message: body.error || body.message || `Request failed (${res.status})`,
+      code: body.code,
+    };
+  } catch {
+    return { message: `Request failed (${res.status})` };
+  }
+}
+
+async function parseError(res: Response): Promise<string> {
+  return (await parseErrorBody(res)).message;
 }
 
 /** GET /session — null when unauthenticated. */
@@ -61,7 +87,11 @@ export async function signInWithEmail(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  if (!res.ok) throw new Error(await parseError(res));
+  if (!res.ok) {
+    const { message, code } = await parseErrorBody(res);
+    if (code === 'EMAIL_NOT_VERIFIED') throw new EmailNotVerifiedError(email);
+    throw new Error(message);
+  }
   const data = (await res.json()) as AuthSessionView;
   if (!data.user) throw new Error('Sign-in succeeded but no user');
   return {
@@ -76,7 +106,7 @@ export async function signUpWithEmail(input: {
   email: string;
   password: string;
   name?: string;
-}): Promise<AuthSessionOk> {
+}): Promise<SignUpResult> {
   const res = await fetch(`${AUTH_API_BASE}/sign-up`, {
     method: 'POST',
     credentials: 'include',
@@ -84,14 +114,33 @@ export async function signUpWithEmail(input: {
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error(await parseError(res));
-  const data = (await res.json()) as AuthSessionView;
+  const data = (await res.json()) as AuthSessionView & {
+    verificationRequired?: boolean;
+  };
+  if (data.verificationRequired) {
+    return { verificationRequired: true, email: input.email };
+  }
   if (!data.user) throw new Error('Sign-up succeeded but no user');
   return {
-    user: data.user,
-    roles: data.roles ?? [],
-    orgId: data.orgId ?? null,
-    orgs: data.orgs ?? [],
+    verificationRequired: false,
+    session: {
+      user: data.user,
+      roles: data.roles ?? [],
+      orgId: data.orgId ?? null,
+      orgs: data.orgs ?? [],
+    },
   };
+}
+
+/** Email the verification link again. Resolves the same for known and unknown addresses. */
+export async function resendVerificationEmail(email: string): Promise<void> {
+  const res = await fetch(`${AUTH_API_BASE}/send-verification-email`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
 }
 
 function sessionFromView(data: AuthSessionView): AuthSessionOk {

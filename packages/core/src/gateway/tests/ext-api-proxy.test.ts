@@ -221,3 +221,45 @@ describe('createExtApiProxyHandler', () => {
     expect(second.done).toBe(true);
   });
 });
+
+describe('createExtApiProxyHandler redirects', () => {
+  test('passes upstream 3xx and Set-Cookie to the browser instead of following them', async () => {
+    const model: RegistryModel = {
+      scannedAt: 1,
+      extensions: [
+        ext({
+          id: 'auth',
+          kind: 'builtin',
+          toggleable: false,
+          driven: true,
+          meta: { api: { language: 'bun', port: 6110 } },
+        }),
+      ],
+    };
+    const state = createExtensionEnableState();
+    const seen: RequestInit[] = [];
+    const handler = createExtApiProxyHandler(
+      () => model,
+      state,
+      async (_url, init) => {
+        seen.push(init ?? {});
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: 'http://localhost:5173/',
+            'set-cookie': 'session=abc; Path=/; HttpOnly',
+          },
+        });
+      },
+    );
+
+    const res = await handler(
+      new Request('http://localhost:5173/api/ext/auth/verify-email?token=t'),
+    );
+
+    expect(seen[0]?.redirect).toBe('manual');
+    expect(res?.status).toBe(302);
+    expect(res?.headers.get('location')).toBe('http://localhost:5173/');
+    expect(res?.headers.get('set-cookie')).toContain('session=abc');
+  });
+});

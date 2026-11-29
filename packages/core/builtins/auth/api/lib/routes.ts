@@ -121,6 +121,18 @@ function headersWithAuthCookies(
   return h;
 }
 
+/** Better Auth error code for an unverified credential sign-in. */
+const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
+
+/** Read `code` from a Better Auth error body without consuming the response. */
+async function errorCodeOf(response: Response): Promise<string | undefined> {
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { code?: unknown } | null;
+  return typeof body?.code === 'string' ? body.code : undefined;
+}
+
 async function sessionJsonFromAuthResponse(
   ctx: AuthContext,
   request: Request,
@@ -367,6 +379,12 @@ export async function handleSignIn(
       headers: request.headers,
       asResponse: true,
     });
+    if (!response.ok && (await errorCodeOf(response)) === EMAIL_NOT_VERIFIED) {
+      return json(
+        { error: 'email not verified', code: EMAIL_NOT_VERIFIED },
+        { status: 403 },
+      );
+    }
     return sessionJsonFromAuthResponse(ctx, request, response, {
       failure: 'sign-in failed',
       missingSession: 'sign-in succeeded but no session',
@@ -422,6 +440,19 @@ export async function handleSignUp(
       return forwardAuthFailure(response, 'sign-up failed');
     }
 
+    // Verification required: Better Auth returns `token: null` and sends the
+    // link. No session, so the caller must verify before signing in.
+    const created = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as { token?: string | null } | null;
+    if (created && created.token === null) {
+      return json(
+        { verificationRequired: true, email },
+        { status: 200, headers: outHeaders },
+      );
+    }
+
     const session = await ctx.auth.api.getSession({
       headers: headersWithAuthCookies(request, response),
     });
@@ -445,6 +476,98 @@ export async function handleSignUp(
     });
   } catch (error) {
     return apiErrorResponse(error, 'sign-up failed', 400);
+  }
+}
+
+/** Query value the login page turns into a message (`/login?verify=…`). */
+export type VerifyLinkOutcome = 'already' | 'expired' | 'invalid';
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * Better Auth redirects to `callbackURL` in every case: with `?error=<CODE>`
+ * on failure, plain on "already verified". Point those at `/login?verify=…`
+ * on the same origin. Non-redirect responses (no `callbackURL`) pass through.
+ */
+export function verifyWithoutSessionRedirect(response: Response): Response {
+  const location = response.headers.get('location');
+  if (!location || !REDIRECT_STATUSES.has(response.status)) return response;
+
+  // Relative callbacks stay relative; absolute ones keep their origin.
+  const placeholder = 'http://relative.invalid';
+  const target = new URL(location, placeholder);
+  const error = target.searchParams.get('error');
+  const outcome: VerifyLinkOutcome = !error
+    ? 'already'
+    : /expired/i.test(error)
+      ? 'expired'
+      : 'invalid';
+
+  const login = new URL('/login', target);
+  login.searchParams.set('verify', outcome);
+  const headers = new Headers(response.headers);
+  headers.set(
+    'location',
+    target.origin === placeholder
+      ? `${login.pathname}${login.search}`
+      : login.toString(),
+  );
+  return new Response(null, { status: response.status, headers });
+}
+
+/**
+ * `GET /verify-email?token=…` — Better Auth marks the account verified and,
+ * with `autoSignInAfterVerification`, sets the session cookie before it
+ * redirects to `callbackURL`.
+ *
+ * Sign-up no longer has a session to hang the default role and pending org
+ * invites on, so they run here, once the link has created a session.
+ */
+export async function handleVerifyEmail(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const response = await ctx.auth.handler(request);
+  // No session cookie: the token was expired, invalid, or already used (the
+  // account may well be verified). Leave the caller's existing session alone
+  // and send them to the login page with a reason, instead of the app root
+  // where an anonymous visitor just bounces to a silent login form.
+  if (!cookieHeaderFrom(response))
+    return verifyWithoutSessionRedirect(response);
+
+  const session = await ctx.auth.api.getSession({
+    headers: headersWithAuthCookies(request, response),
+  });
+  if (session) {
+    await assignUserRole(ctx.db, session.user.id, DEMO_VIEWER.role);
+    await acceptPendingInvitesForUser(
+      ctx.db,
+      session.user.id,
+      session.user.email,
+    );
+  }
+  return response;
+}
+
+/**
+ * `POST /send-verification-email { email }`. Always `{ ok: true }` so the
+ * endpoint does not reveal which addresses have accounts. Better Auth only
+ * mails unverified accounts.
+ */
+export async function handleResendVerificationEmail(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const body = await readJsonBody(request);
+  const email = typeof body?.email === 'string' ? body.email.trim() : '';
+  if (!email) {
+    return json({ error: 'email required' }, { status: 400 });
+  }
+  try {
+    await ctx.auth.api.sendVerificationEmail({ body: { email } });
+    return json({ ok: true });
+  } catch (error) {
+    return apiErrorResponse(error, 'resend verification failed', 400);
   }
 }
 
@@ -960,6 +1083,16 @@ export const AUTH_EXACT_ROUTES: ReadonlyArray<{
     method: 'POST',
     path: '/reset-password',
     handle: (c, r) => handleResetPassword(c, r),
+  },
+  {
+    method: 'GET',
+    path: '/verify-email',
+    handle: (c, r) => handleVerifyEmail(c, r),
+  },
+  {
+    method: 'POST',
+    path: '/send-verification-email',
+    handle: (c, r) => handleResendVerificationEmail(c, r),
   },
   {
     method: 'POST',
