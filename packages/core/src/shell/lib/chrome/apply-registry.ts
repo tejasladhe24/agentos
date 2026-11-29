@@ -33,6 +33,7 @@ export function mapRegistry(registry: RegistryModel): AppliedRegistry {
       ...(ext.meta.rightSheet ? { rightSheet: ext.meta.rightSheet } : {}),
       ...(ext.meta.events ? { events: ext.meta.events } : {}),
       ...(ext.meta.dependsOn?.length ? { dependsOn: ext.meta.dependsOn } : {}),
+      ...(ext.meta.permissions ? { permissions: ext.meta.permissions } : {}),
     };
   });
 

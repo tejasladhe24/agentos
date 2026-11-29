@@ -9,6 +9,8 @@ import type {
   ExtensionMeta,
   ExtensionMetaApi,
   ExtensionMetaEvents,
+  ExtensionMetaPermissionAction,
+  ExtensionMetaPermissions,
   ExtensionMetaPublic,
   ExtensionMetaRightSheet,
   ExtensionMetaService,
@@ -21,7 +23,12 @@ import type {
   ScanExtensionsOptions,
   UiViewName,
 } from './types';
-import { DEFAULT_SERVICE_MOUNT, isValidEventTopic } from './types';
+import {
+  DEFAULT_SERVICE_MOUNT,
+  isValidEventTopic,
+  isValidPermissionActionId,
+  isValidPermissionResourceId,
+} from './types';
 
 /** Scan output before Shell-facing enrichment. */
 type RawScannedExtension = Omit<
@@ -389,6 +396,85 @@ function parseDependsOn(
   return ids.length > 0 ? ids : undefined;
 }
 
+/**
+ * Parse `meta.json` `permissions`. Invalid resource/action ids drop the whole
+ * block (warn); duplicate action ids keep the first.
+ */
+function parseMetaPermissions(
+  raw: unknown,
+  metaPath: string,
+): ExtensionMetaPermissions | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.resource !== 'string' || typeof obj.label !== 'string') {
+    console.warn(
+      `[agentos] ignoring permissions in ${metaPath}: resource and label must be strings`,
+    );
+    return undefined;
+  }
+  const resource = obj.resource.trim();
+  const label = obj.label.trim();
+  if (!isValidPermissionResourceId(resource)) {
+    console.warn(
+      `[agentos] ignoring permissions in ${metaPath}: invalid resource "${resource}"`,
+    );
+    return undefined;
+  }
+  if (!label) {
+    console.warn(
+      `[agentos] ignoring permissions in ${metaPath}: label must be non-empty`,
+    );
+    return undefined;
+  }
+  if (!Array.isArray(obj.actions) || obj.actions.length === 0) {
+    console.warn(
+      `[agentos] ignoring permissions in ${metaPath}: actions must be a non-empty array`,
+    );
+    return undefined;
+  }
+  const actions: ExtensionMetaPermissionAction[] = [];
+  const seen = new Set<string>();
+  for (const item of obj.actions) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      console.warn(
+        `[agentos] ignoring invalid permissions.actions entry in ${metaPath}`,
+      );
+      continue;
+    }
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.id !== 'string' || typeof entry.label !== 'string') {
+      console.warn(
+        `[agentos] ignoring permissions.actions entry without string id/label in ${metaPath}`,
+      );
+      continue;
+    }
+    const id = entry.id.trim();
+    const actionLabel = entry.label.trim();
+    if (!isValidPermissionActionId(id)) {
+      console.warn(
+        `[agentos] ignoring invalid permission action "${id}" in ${metaPath}`,
+      );
+      continue;
+    }
+    if (!actionLabel) {
+      console.warn(
+        `[agentos] ignoring permission action "${id}" with empty label in ${metaPath}`,
+      );
+      continue;
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    actions.push({ id, label: actionLabel });
+  }
+  if (actions.length === 0) {
+    console.warn(
+      `[agentos] ignoring permissions in ${metaPath}: no valid actions`,
+    );
+    return undefined;
+  }
+  return { resource, label, actions };
+}
+
 function readMeta(
   metaPath: string,
   extensionId: string,
@@ -426,6 +512,8 @@ function readMeta(
     if (events) meta.events = events;
     const dependsOn = parseDependsOn(obj.dependsOn, extensionId);
     if (dependsOn) meta.dependsOn = dependsOn;
+    const permissions = parseMetaPermissions(obj.permissions, metaPath);
+    if (permissions) meta.permissions = permissions;
     return meta;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

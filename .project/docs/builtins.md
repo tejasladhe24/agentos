@@ -161,13 +161,14 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 
 **Role admin APIs** (require `org_admin` + `orgAdminCan` capability, or `system_admin`; permission `auth.roles.manage` is seeded on `system_admin` / `org_admin`):
 
-| Method | Path                                    | Role                                                          |
-| ------ | --------------------------------------- | ------------------------------------------------------------- |
-| `GET`  | `/api/ext/auth/roles`                   | Role catalog + `role_permissions` rows                        |
-| `GET`  | `/api/ext/auth/orgs/members`            | Members of the active org with roles                          |
-| `POST` | `/api/ext/auth/orgs/members/roles`      | `{ userId, role }` — `org_admin` \| `org_member` only         |
-| `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets |
-| `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants for a role       |
+| Method | Path                                    | Role                                                             |
+| ------ | --------------------------------------- | ---------------------------------------------------------------- |
+| `GET`  | `/api/ext/auth/permission-catalog`      | Aggregated `meta.json` permission resources/actions (ticket 156) |
+| `GET`  | `/api/ext/auth/roles`                   | Role catalog + `role_permissions` rows                           |
+| `GET`  | `/api/ext/auth/orgs/members`            | Members of the active org with roles                             |
+| `POST` | `/api/ext/auth/orgs/members/roles`      | `{ userId, role }` — `org_admin` \| `org_member` only            |
+| `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets    |
+| `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants for a role          |
 
 Permission checks resolve **active org membership role** plus global `user_roles`. Seeded role defaults: `system_admin` / `org_admin` → `*`; `org_member` → baseline reads (`auth.session.read`, `files.read`, `audit.read`, `email.read`, `email.send`); `external_viewer` → `auth.session.read` (token claim only). Product access beyond that belongs in permission groups (epic 154), not new membership roles.
 
