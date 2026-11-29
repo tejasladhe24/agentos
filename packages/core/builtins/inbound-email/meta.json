@@ -6,6 +6,14 @@
     "language": "bun",
     "port": 6121
   },
+  "permissions": {
+    "resource": "email",
+    "label": "Email",
+    "actions": [
+      { "id": "read", "label": "Read inbound email and delivery history" },
+      { "id": "send", "label": "Compose and send email" }
+    ]
+  },
   "events": {
     "publishes": ["inbound-email.section.changed"],
     "subscribes": ["inbound-email.section.changed"]

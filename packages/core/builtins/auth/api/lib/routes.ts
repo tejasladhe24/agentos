@@ -60,6 +60,7 @@ import {
   updateOrganization,
 } from './org-store';
 import { cacheGetAllowed, cacheSetAllowed } from './permission-cache';
+import { loadPermissionCatalog } from './permission-catalog';
 import {
   deleteRole,
   listRolePermissions,
@@ -986,6 +987,19 @@ export async function handleListRoles(
   return json({ roles, permissions });
 }
 
+/** Aggregated meta.json permission catalogs (ticket 156). */
+export async function handlePermissionCatalog(
+  ctx: AuthContext,
+  request: Request,
+): Promise<Response> {
+  const gate = await requireAuthenticatedOrg(ctx, request);
+  if (!gate.ok) return gate.response;
+  const catalog = await loadPermissionCatalog({
+    appOrigin: ctx.appOrigin,
+  });
+  return json(catalog);
+}
+
 export async function handleDeleteRole(
   ctx: AuthContext,
   request: Request,
@@ -1794,6 +1808,11 @@ export const AUTH_EXACT_ROUTES: ReadonlyArray<{
     handle: (c, r) => handlePermissionsCheck(c, r),
   },
   { method: 'GET', path: '/roles', handle: (c, r) => handleListRoles(c, r) },
+  {
+    method: 'GET',
+    path: '/permission-catalog',
+    handle: (c, r) => handlePermissionCatalog(c, r),
+  },
   {
     method: 'GET',
     path: '/orgs/members',

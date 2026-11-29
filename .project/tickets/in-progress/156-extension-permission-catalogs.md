@@ -1,6 +1,6 @@
 # 156 — Extension permission catalogs
 
-**Status:** todo  
+**Status:** in-progress  
 **Epic:** [154](./154-epic-canonical-rbac-permission-groups.md)
 
 ## Goal
@@ -45,12 +45,12 @@ Let each extension declare itself as a **permission resource** with a fixed set 
 
 ## Done when
 
-- [ ] Meta schema + scanner + types
-- [ ] Aggregated catalog endpoint (or registry payload) usable by Settings
-- [ ] Builtins above ship catalogs matching today’s string permissions
-- [ ] Tests: invalid meta rejected; catalog lists files/ai actions
-- [ ] Docs updated
-- [ ] `bun run ci` green
+- [x] Meta schema + scanner + types
+- [x] Aggregated catalog endpoint (or registry payload) usable by Settings
+- [x] Builtins above ship catalogs matching today’s string permissions
+- [x] Tests: invalid meta rejected; catalog lists files/ai actions
+- [x] Docs updated
+- [x] `bun run ci` green
 
 ## Verify
 

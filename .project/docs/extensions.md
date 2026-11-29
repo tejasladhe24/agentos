@@ -107,6 +107,39 @@ Server-side only — never put secrets in `@agentos/core/client` / iframe UI.
 }
 ```
 
+## Permission catalogs (`meta.json` `permissions`)
+
+Declare the **resource** your extension owns and the fixed **actions** operators
+may grant. Effective permission ids are `<resource>.<action>` (e.g. `files.read`).
+Settings and the policy editor load the union via
+`GET /api/ext/auth/permission-catalog` (enabled extensions only; builtins always
+included).
+
+```json
+{
+  "permissions": {
+    "resource": "files",
+    "label": "Files",
+    "actions": [
+      { "id": "read", "label": "View files" },
+      { "id": "write", "label": "Upload, edit, delete" },
+      { "id": "mounts.manage", "label": "Manage storage mounts" }
+    ]
+  }
+}
+```
+
+| Field                  | Rules                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `permissions.resource` | `^[a-z][a-z0-9_]*$` — left segment of the grant id                                                                          |
+| `permissions.label`    | Human label for the resource group                                                                                          |
+| `actions[].id`         | `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$` — dotted segments when grants are multi-part (`roles.manage` → `auth.roles.manage`) |
+| `actions[].label`      | Human label shown in the policy editor                                                                                      |
+
+Invalid resource/action ids are dropped at scan time (with a console warning).
+Match today's route checks when seeding builtins; renaming every handler is a
+later ticket. Permission **groups** and assignment UI land in tickets 157–158.
+
 ## Public (unauthenticated) routes
 
 TrustDesk trust centers, CloseDesk client links, and similar portals need SPA

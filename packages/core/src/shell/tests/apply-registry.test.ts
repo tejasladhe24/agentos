@@ -181,3 +181,26 @@ describe('mapRegistry event declarations', () => {
     );
   });
 });
+
+describe('mapRegistry permission catalogs', () => {
+  test('carries meta.permissions into the extension entry', () => {
+    const registry = fixtureRegistry();
+    registry.extensions[1]!.meta = {
+      permissions: {
+        resource: 'crm',
+        label: 'CRM',
+        actions: [{ id: 'read', label: 'View contacts' }],
+      },
+    };
+
+    const mapped = mapRegistry(registry);
+    expect(mapped.extensions.find((e) => e.id === 'crm')?.permissions).toEqual({
+      resource: 'crm',
+      label: 'CRM',
+      actions: [{ id: 'read', label: 'View contacts' }],
+    });
+    expect(
+      mapped.extensions.find((e) => e.id === 'auth')?.permissions,
+    ).toBeUndefined();
+  });
+});

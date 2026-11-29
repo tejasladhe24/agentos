@@ -35,6 +35,16 @@ export { serializeExtEntryModule } from './ext-entry-module';
 export { enrichExtension, enrichRegistry, uiEntryUrl } from './enrich-registry';
 export { scanExtensions } from './scan-extensions';
 export {
+  buildPermissionCatalog,
+  buildPermissionCatalogFromRegistry,
+  permissionId,
+} from './permission-catalog';
+export type {
+  PermissionCatalog,
+  PermissionCatalogAction,
+  PermissionCatalogResource,
+} from './permission-catalog';
+export {
   serializeRegistryModule,
   skillsBindingName,
 } from './serialize-registry';
@@ -44,7 +54,13 @@ export type {
   ProxyFetch,
 } from './agentos-plugin';
 
-export { DEFAULT_SERVICE_MOUNT } from './types';
+export {
+  DEFAULT_SERVICE_MOUNT,
+  isValidPermissionActionId,
+  isValidPermissionResourceId,
+  PERMISSION_ACTION_PATTERN,
+  PERMISSION_RESOURCE_PATTERN,
+} from './types';
 export type {
   AgentDescriptors,
   AgentFileName,
@@ -53,6 +69,8 @@ export type {
   ExtensionKind,
   ExtensionMeta,
   ExtensionMetaApi,
+  ExtensionMetaPermissionAction,
+  ExtensionMetaPermissions,
   ExtensionMetaPublic,
   ExtensionMetaService,
   ExtensionPublicUiRoute,

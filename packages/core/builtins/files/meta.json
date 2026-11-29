@@ -6,6 +6,15 @@
     "language": "bun",
     "port": 6116
   },
+  "permissions": {
+    "resource": "files",
+    "label": "Files",
+    "actions": [
+      { "id": "read", "label": "View files" },
+      { "id": "write", "label": "Upload, edit, delete" },
+      { "id": "mounts.manage", "label": "Manage storage mounts" }
+    ]
+  },
   "events": {
     "publishes": [
       "files.mount.changed",

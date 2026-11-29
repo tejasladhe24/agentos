@@ -163,6 +163,44 @@ export function isValidEventTopic(topic: string): boolean {
   );
 }
 
+/**
+ * Permission resource id from `meta.json` `permissions.resource`
+ * (`files`, `auth`, `secrets`, …). No dots — the resource is the left segment
+ * of `<resource>.<action>`.
+ */
+export const PERMISSION_RESOURCE_PATTERN = /^[a-z][a-z0-9_]*$/;
+
+/**
+ * Permission action id. Single segment (`read`) or dotted when the historical
+ * grant has more than two parts (`roles.manage` → `auth.roles.manage`).
+ */
+export const PERMISSION_ACTION_PATTERN =
+  /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
+
+export function isValidPermissionResourceId(id: string): boolean {
+  return id.length > 0 && PERMISSION_RESOURCE_PATTERN.test(id);
+}
+
+export function isValidPermissionActionId(id: string): boolean {
+  return id.length > 0 && PERMISSION_ACTION_PATTERN.test(id);
+}
+
+/** One action under a permission resource (`meta.json` `permissions.actions[]`). */
+export type ExtensionMetaPermissionAction = {
+  id: string;
+  label: string;
+};
+
+/**
+ * Extension-declared permission catalog (`meta.json` `permissions`).
+ * Effective grant ids are `<resource>.<action>` (e.g. `files.read`).
+ */
+export type ExtensionMetaPermissions = {
+  resource: string;
+  label: string;
+  actions: ExtensionMetaPermissionAction[];
+};
+
 /** Parsed `meta.json` (tolerant subset). */
 export type ExtensionMeta = {
   name?: string;
@@ -195,6 +233,11 @@ export type ExtensionMeta = {
    * through `host.api.fetch`. Everything else is rejected by the Shell.
    */
   dependsOn?: string[];
+  /**
+   * Permission resource + actions this extension owns (ticket 156).
+   * Effective ids: `<resource>.<action>`.
+   */
+  permissions?: ExtensionMetaPermissions;
 };
 
 /**

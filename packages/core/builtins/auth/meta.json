@@ -4,6 +4,15 @@
     "language": "bun",
     "port": 6110
   },
+  "permissions": {
+    "resource": "auth",
+    "label": "Auth",
+    "actions": [
+      { "id": "admin", "label": "Admin-only auth operations" },
+      { "id": "roles.manage", "label": "Manage roles and role permissions" },
+      { "id": "session.read", "label": "Read own session" }
+    ]
+  },
   "settings": [
     {
       "id": "profile",

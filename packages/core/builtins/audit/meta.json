@@ -5,5 +5,10 @@
   "api": {
     "language": "bun",
     "port": 6119
+  },
+  "permissions": {
+    "resource": "audit",
+    "label": "Activity",
+    "actions": [{ "id": "read", "label": "View activity and audit entries" }]
   }
 }

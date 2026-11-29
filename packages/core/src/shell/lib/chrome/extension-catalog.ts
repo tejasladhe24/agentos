@@ -39,6 +39,13 @@ export type ExtensionEventDeclarations = {
   subscribes?: string[];
 };
 
+/** Permission resource catalog from `meta.json` `permissions` (ticket 156). */
+export type ExtensionPermissionCatalog = {
+  resource: string;
+  label: string;
+  actions: Array<{ id: string; label: string }>;
+};
+
 /** One row in the Extension Manager list. */
 export type ExtensionEntry = {
   id: string;
@@ -68,6 +75,8 @@ export type ExtensionEntry = {
    * path (`meta.json` `dependsOn`). Anything else is rejected with 403.
    */
   dependsOn?: string[];
+  /** Permission resource + actions this extension declares (ticket 156). */
+  permissions?: ExtensionPermissionCatalog;
 };
 
 /** Mirrors `ExtensionMetaRightSheet` from the registry (Shell-facing copy). */
