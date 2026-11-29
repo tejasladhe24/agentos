@@ -149,7 +149,7 @@ Hard rules: only **auth**, **db-store**, and **vector-store** may hold SQL crede
 
 1. User signs in → session can list **orgs** and an **active org**.
 2. Almost every db-store document is stamped with **`org_id`**. Queries stay inside that org.
-3. On Postgres, **row-level security** backs the same rule; SQLite uses strict filters in code.
+3. **Row-level security** on Postgres backs the same rule alongside app-layer filters.
 4. Platform collections (HITL, audit, notifications, outbox, …) use a reserved platform org so builtins can store their own state.
 5. **Secrets** are encrypted per org. **Vectors**, **files**, and **inbound email** follow the same org story.
 
@@ -263,7 +263,7 @@ CI workflow: `.github/workflows/deploy-cloudflare.yml` (smoke → `pnpm run ci` 
 Minimum production ideas:
 
 - Strong `AGENT_OS_EXT_AUTH_SECRET` and public `AGENT_OS_GLOBAL_APP_ORIGIN` / auth base URL
-- Postgres for auth + db-store (not SQLite on ephemeral disks)
+- Postgres for auth + db-store (required in all environments)
 - S3-compatible files for uploads that must survive restarts
 - Redis before horizontal scale of cache-dependent features
 

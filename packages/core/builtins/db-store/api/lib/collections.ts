@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { MAX_BULK_INSERT } from './constants';
 import { CollectionError } from './collection-error';
 import type { DbStoreContext } from './create-db';
-import { pgDocuments, sqliteDocuments } from './schema';
+import { pgDocuments } from './schema';
 import { applySort, parseSort, type SortClause } from './sort';
 import { matchesWhere, parseWhere, type FieldClause } from './where';
 
@@ -61,15 +61,6 @@ function newId(): string {
   return crypto.randomUUID();
 }
 
-function parseSqliteData(raw: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return assertDataObject(parsed, 'stored data');
-  } catch {
-    throw new CollectionError('corrupt document data', 500);
-  }
-}
-
 /** Stamp authoritative orgId into document data; reject conflicting client values. */
 function stampOrgData(
   data: Record<string, unknown>,
@@ -116,14 +107,27 @@ function applyQueryPipeline(
   return result;
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  if (error && typeof error === 'object' && 'code' in error) {
+    if ((error as { code?: unknown }).code === '23505') return true;
+  }
+  if (error && typeof error === 'object' && 'cause' in error) {
+    const cause = (error as { cause?: unknown }).cause;
+    if (cause && typeof cause === 'object' && 'code' in cause) {
+      if ((cause as { code?: unknown }).code === '23505') return true;
+    }
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes('unique') || message.includes('duplicate');
+}
+
 /**
- * Collection CRUD over the shared `documents` table (logical partitions by name).
- * All reads/writes are scoped to `orgId` (SQL column is authoritative).
+ * Collection CRUD over the shared Postgres `documents` table (logical partitions by name).
+ * All reads/writes are scoped to `orgId` (SQL column + RLS are authoritative).
  *
- * Query filters/sort run in-process over the org+collection partition so SQLite
- * and Postgres share the same operator semantics. Postgres expression / GIN
- * indexes (see create-db + builtins docs) speed common path lookups when the
- * planner can use them on larger tables; they do not change the API.
+ * Query filters/sort run in-process over the org+collection partition. Postgres
+ * expression / GIN indexes (see create-db + builtins docs) speed common path
+ * lookups when the planner can use them on larger tables.
  */
 export async function queryCollection(
   ctx: DbStoreContext,
@@ -142,41 +146,18 @@ export async function queryCollection(
       ? Math.floor(input.offset)
       : 0;
 
-  let items: DocumentRow[];
-
-  if (ctx.dialect === 'sqlite') {
-    const rows = await ctx.db
-      .select()
-      .from(sqliteDocuments)
-      .where(
-        and(
-          eq(sqliteDocuments.collection, collection),
-          eq(sqliteDocuments.orgId, orgId),
-        ),
-      );
-    items = rows.map((row) => ({
-      id: row.id,
-      data: parseSqliteData(row.data),
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-    }));
-  } else {
-    const rows = await ctx.db
-      .select()
-      .from(pgDocuments)
-      .where(
-        and(
-          eq(pgDocuments.collection, collection),
-          eq(pgDocuments.orgId, orgId),
-        ),
-      );
-    items = rows.map((row) => ({
-      id: row.id,
-      data: row.data,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-    }));
-  }
+  const rows = await ctx.db
+    .select()
+    .from(pgDocuments)
+    .where(
+      and(eq(pgDocuments.collection, collection), eq(pgDocuments.orgId, orgId)),
+    );
+  const items: DocumentRow[] = rows.map((row) => ({
+    id: row.id,
+    data: row.data,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }));
 
   return { items: applyQueryPipeline(items, where, sort, limit, offset) };
 }
@@ -192,40 +173,20 @@ export async function insertDocument(
     typeof input.id === 'string' && input.id.length > 0 ? input.id : newId();
   const ts = nowIso();
 
-  if (ctx.dialect === 'sqlite') {
-    try {
-      await ctx.db.insert(sqliteDocuments).values({
-        collection,
-        orgId,
-        id,
-        data: JSON.stringify(data),
-        createdAt: ts,
-        updatedAt: ts,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes('UNIQUE') || message.includes('unique')) {
-        throw new CollectionError(`document already exists: ${id}`, 409);
-      }
-      throw error;
+  try {
+    await ctx.db.insert(pgDocuments).values({
+      collection,
+      orgId,
+      id,
+      data,
+      createdAt: ts,
+      updatedAt: ts,
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new CollectionError(`document already exists: ${id}`, 409);
     }
-  } else {
-    try {
-      await ctx.db.insert(pgDocuments).values({
-        collection,
-        orgId,
-        id,
-        data,
-        createdAt: ts,
-        updatedAt: ts,
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes('unique') || message.includes('duplicate')) {
-        throw new CollectionError(`document already exists: ${id}`, 409);
-      }
-      throw error;
-    }
+    throw error;
   }
 
   return { id, data, createdAt: ts, updatedAt: ts };
@@ -274,38 +235,6 @@ export async function insertDocumentsBulk(
     prepared.push({ id, data, createdAt: ts, updatedAt: ts });
   }
 
-  if (ctx.dialect === 'sqlite') {
-    const stmt = ctx.client.prepare(
-      `INSERT INTO documents (collection, org_id, id, data, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    );
-    const runTx = ctx.client.transaction((rows: DocumentRow[]) => {
-      for (const row of rows) {
-        stmt.run(
-          collection,
-          orgId,
-          row.id,
-          JSON.stringify(row.data),
-          row.createdAt,
-          row.updatedAt,
-        );
-      }
-    });
-    try {
-      runTx(prepared);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes('UNIQUE') || message.includes('unique')) {
-        throw new CollectionError(
-          'document already exists in bulk insert',
-          409,
-        );
-      }
-      throw error;
-    }
-    return { items: prepared };
-  }
-
   try {
     await ctx.db.transaction(async (tx) => {
       for (const row of prepared) {
@@ -320,8 +249,7 @@ export async function insertDocumentsBulk(
       }
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes('unique') || message.includes('duplicate')) {
+    if (isUniqueViolation(error)) {
       throw new CollectionError('document already exists in bulk insert', 409);
     }
     throw error;
@@ -342,41 +270,6 @@ export async function updateDocument(
   const patch = stripOrgIdPatch(assertDataObject(input.data), orgId);
   const merge = input.merge === true;
   const ts = nowIso();
-
-  if (ctx.dialect === 'sqlite') {
-    const existing = await ctx.db
-      .select()
-      .from(sqliteDocuments)
-      .where(
-        and(
-          eq(sqliteDocuments.collection, collection),
-          eq(sqliteDocuments.orgId, orgId),
-          eq(sqliteDocuments.id, input.id),
-        ),
-      )
-      .limit(1);
-    if (existing.length === 0) {
-      throw new CollectionError(`document not found: ${input.id}`, 404);
-    }
-    const prev = parseSqliteData(existing[0]!.data);
-    const data = stampOrgData(merge ? { ...prev, ...patch } : patch, orgId);
-    await ctx.db
-      .update(sqliteDocuments)
-      .set({ data: JSON.stringify(data), updatedAt: ts })
-      .where(
-        and(
-          eq(sqliteDocuments.collection, collection),
-          eq(sqliteDocuments.orgId, orgId),
-          eq(sqliteDocuments.id, input.id),
-        ),
-      );
-    return {
-      id: input.id,
-      data,
-      createdAt: existing[0]!.createdAt,
-      updatedAt: ts,
-    };
-  }
 
   const existing = await ctx.db
     .select()
@@ -427,20 +320,6 @@ export async function deleteDocuments(
 
   if (ids.length === 0) {
     throw new CollectionError('id or ids required');
-  }
-
-  if (ctx.dialect === 'sqlite') {
-    const removed = await ctx.db
-      .delete(sqliteDocuments)
-      .where(
-        and(
-          eq(sqliteDocuments.collection, collection),
-          eq(sqliteDocuments.orgId, orgId),
-          inArray(sqliteDocuments.id, ids),
-        ),
-      )
-      .returning({ id: sqliteDocuments.id });
-    return { deleted: removed.length };
   }
 
   const removed = await ctx.db

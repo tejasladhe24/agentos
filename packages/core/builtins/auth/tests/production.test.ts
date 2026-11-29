@@ -1,7 +1,4 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import {
   DEFAULT_DEV_AUTH_SECRET,
@@ -16,6 +13,12 @@ import {
   usesHttpsOrigin,
 } from '@agentos/core/builtins/auth/api/lib/production';
 import { keys as authKeys } from '@agentos/core/builtins/auth/env';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@agentos/core/builtins/db-store/tests/pg-test-db';
+
+const PG_URL = 'postgres://agentos:agentos@127.0.0.1:5432/agentos';
 
 describe('auth production helpers', () => {
   test('isAuthProduction reads AgentOS and NODE_ENV', () => {
@@ -79,6 +82,7 @@ describe('auth keys() production secret', () => {
       expect(() =>
         authKeys({
           AGENT_OS_GLOBAL_NODE_ENV: 'production',
+          AGENT_OS_EXT_AUTH_DB: PG_URL,
         }),
       ).toThrow();
     } finally {
@@ -90,6 +94,7 @@ describe('auth keys() production secret', () => {
     const env = authKeys({
       AGENT_OS_GLOBAL_NODE_ENV: 'production',
       AGENT_OS_EXT_AUTH_SECRET: 'production-secret-at-least-32-characters!!',
+      AGENT_OS_EXT_AUTH_DB: PG_URL,
     });
     expect(env.AGENT_OS_EXT_AUTH_SECRET).toBe(
       'production-secret-at-least-32-characters!!',
@@ -98,32 +103,32 @@ describe('auth keys() production secret', () => {
 });
 
 describe('createAuth production hardening', () => {
-  const dirs: string[] = [];
+  const dbs: TestDatabase[] = [];
 
-  afterAll(() => {
-    for (const dir of dirs) {
-      rmSync(dir, { recursive: true, force: true });
+  afterAll(async () => {
+    for (const db of dbs) {
+      await db.drop();
     }
   });
 
-  function tempDb(): string {
-    const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-prod-'));
-    dirs.push(dir);
-    return join(dir, 'auth.sqlite');
+  async function tempDb(): Promise<string> {
+    const db = await createTestDatabase('auth_prod');
+    dbs.push(db);
+    return db.url;
   }
 
   test('refuses missing or default secret in production', async () => {
     const prodEnv = { AGENT_OS_GLOBAL_NODE_ENV: 'production' };
     await expect(
       createAuth({
-        databasePath: tempDb(),
+        databaseUrl: PG_URL,
         env: prodEnv,
       }),
     ).rejects.toThrow(/AGENT_OS_EXT_AUTH_SECRET/);
 
     await expect(
       createAuth({
-        databasePath: tempDb(),
+        databaseUrl: PG_URL,
         secret: DEFAULT_DEV_AUTH_SECRET,
         env: prodEnv,
       }),
@@ -132,7 +137,7 @@ describe('createAuth production hardening', () => {
 
   test('does not seed demo users in production by default', async () => {
     const ctx = await createAuth({
-      databasePath: tempDb(),
+      databaseUrl: await tempDb(),
       baseURL: 'http://127.0.0.1:6110',
       secret: 'production-secret-at-least-32-characters!!',
       env: { AGENT_OS_GLOBAL_NODE_ENV: 'production' },
@@ -156,7 +161,7 @@ describe('createAuth production hardening', () => {
 
   test('sets Secure cookies when app origin is https', async () => {
     const ctx = await createAuth({
-      databasePath: tempDb(),
+      databaseUrl: await tempDb(),
       baseURL: 'https://api.example.com',
       appOrigin: 'https://app.example.com',
       secret: 'test-secret-at-least-32-characters-long!!',
@@ -189,7 +194,7 @@ describe('createAuth production hardening', () => {
 
   test('trustedOrigins include production app origin without localhost-only list', async () => {
     const ctx = await createAuth({
-      databasePath: tempDb(),
+      databaseUrl: await tempDb(),
       baseURL: 'https://api.example.com',
       appOrigin: 'https://app.example.com',
       secret: 'production-secret-at-least-32-characters!!',

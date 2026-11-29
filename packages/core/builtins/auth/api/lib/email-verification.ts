@@ -75,12 +75,6 @@ export async function markEmailVerified(
   db: AuthDb,
   userId: string,
 ): Promise<void> {
-  if (db.dialect === 'sqlite') {
-    db.client
-      .prepare(`UPDATE user SET emailVerified = 1 WHERE id = ?`)
-      .run(userId);
-    return;
-  }
   await db.client.query(
     `UPDATE "user" SET "emailVerified" = true WHERE id = $1`,
     [userId],
@@ -94,27 +88,6 @@ export async function markEmailVerified(
  */
 export async function backfillEmailVerification(db: AuthDb): Promise<boolean> {
   const now = new Date().toISOString();
-
-  if (db.dialect === 'sqlite') {
-    db.client.exec(`
-      CREATE TABLE IF NOT EXISTS agentos_auth_meta (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
-      );
-    `);
-    return db.client.transaction(() => {
-      const marker = db.client
-        .prepare(
-          `INSERT OR IGNORE INTO agentos_auth_meta (key, value) VALUES (?, ?)`,
-        )
-        .run(BACKFILL_KEY, now);
-      if (marker.changes === 0) return false;
-      db.client
-        .prepare(`UPDATE user SET emailVerified = 1 WHERE emailVerified = 0`)
-        .run();
-      return true;
-    })();
-  }
 
   await db.client.query(`
     CREATE TABLE IF NOT EXISTS agentos_auth_meta (

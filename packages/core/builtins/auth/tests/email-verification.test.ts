@@ -1,8 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { Database } from 'bun:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { Pool } from 'pg';
 
 import { DEMO_ADMIN } from '@agentos/core/builtins/auth/api/lib/constants';
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
@@ -16,6 +13,10 @@ import {
 } from '@agentos/core/builtins/auth/api/lib/email-verification';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import { verifyWithoutSessionRedirect } from '@agentos/core/builtins/auth/api/lib/routes';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@agentos/core/builtins/db-store/tests/pg-test-db';
 
 const BASE = 'http://127.0.0.1:6110';
 const APP = 'http://localhost:5173';
@@ -38,7 +39,7 @@ function verificationUrlFor(sent: AuthEmailMessage[], email: string): URL {
 }
 
 describe('email verification (email/password sign-up)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-verify-'));
+  let testDb: TestDatabase;
   const sent: AuthEmailMessage[] = [];
   let ctx: Awaited<ReturnType<typeof createAuth>>;
 
@@ -56,8 +57,9 @@ describe('email verification (email/password sign-up)', () => {
     handleAuthRequest(ctx, new Request(`${BASE}${path}`));
 
   beforeAll(async () => {
+    testDb = await createTestDatabase('auth_verify');
     ctx = await createAuth({
-      databasePath: join(dir, 'auth.sqlite'),
+      databaseUrl: testDb.url,
       baseURL: BASE,
       appOrigin: APP,
       secret: 'test-secret-at-least-32-characters-long!!',
@@ -68,8 +70,8 @@ describe('email verification (email/password sign-up)', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
-    rmSync(dir, { recursive: true, force: true });
+    await ctx?.close();
+    await testDb?.drop();
   });
 
   test('sign-up creates an unverified account, mails one link, and returns no session', async () => {
@@ -278,37 +280,40 @@ describe('verification link and email helpers', () => {
 
 describe('email verification backfill', () => {
   test('marks pre-existing accounts verified once; later unverified accounts stay unverified', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-backfill-'));
-    const client = new Database(join(dir, 'auth.sqlite'));
-    client.exec(`
-      CREATE TABLE user (
-        id TEXT PRIMARY KEY,
-        email TEXT NOT NULL,
-        emailVerified INTEGER NOT NULL DEFAULT 0
+    const testDb = await createTestDatabase('auth_backfill');
+    const client = new Pool({ connectionString: testDb.url, max: 2 });
+    try {
+      await client.query(`
+        CREATE TABLE "user" (
+          id TEXT PRIMARY KEY,
+          email TEXT NOT NULL,
+          "emailVerified" BOOLEAN NOT NULL DEFAULT false
+        );
+        INSERT INTO "user" (id, email, "emailVerified") VALUES
+          ('u1', 'old-1@example.com', false),
+          ('u2', 'old-2@example.com', false);
+      `);
+      const db = { dialect: 'postgres' as const, client };
+
+      expect(await backfillEmailVerification(db)).toBe(true);
+      const verified = await client.query<{ n: string }>(
+        `SELECT COUNT(*) AS n FROM "user" WHERE "emailVerified" = true`,
       );
-      INSERT INTO user (id, email, emailVerified) VALUES
-        ('u1', 'old-1@example.com', 0),
-        ('u2', 'old-2@example.com', 0);
-    `);
-    const db = { dialect: 'sqlite' as const, client };
+      expect(Number(verified.rows[0]?.n)).toBe(2);
 
-    expect(await backfillEmailVerification(db)).toBe(true);
-    const verified = client
-      .prepare(`SELECT COUNT(*) AS n FROM user WHERE emailVerified = 1`)
-      .get() as { n: number };
-    expect(verified.n).toBe(2);
+      await client.query(
+        `INSERT INTO "user" (id, email, "emailVerified") VALUES ($1, $2, false)`,
+        ['u3', 'new@example.com'],
+      );
 
-    client
-      .prepare(`INSERT INTO user (id, email, emailVerified) VALUES (?, ?, 0)`)
-      .run('u3', 'new@example.com');
-
-    expect(await backfillEmailVerification(db)).toBe(false);
-    const stillNew = client
-      .prepare(`SELECT emailVerified FROM user WHERE id = 'u3'`)
-      .get() as { emailVerified: number };
-    expect(stillNew.emailVerified).toBe(0);
-
-    client.close();
-    rmSync(dir, { recursive: true, force: true });
+      expect(await backfillEmailVerification(db)).toBe(false);
+      const stillNew = await client.query<{ emailVerified: boolean }>(
+        `SELECT "emailVerified" FROM "user" WHERE id = 'u3'`,
+      );
+      expect(stillNew.rows[0]?.emailVerified).toBe(false);
+    } finally {
+      await client.end();
+      await testDb.drop();
+    }
   });
 });

@@ -3,6 +3,10 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createDb } from '@agentos/core/builtins/db-store/api/lib/create-db';
 import { handleDbStoreRequest } from '@agentos/core/builtins/db-store/api/lib/handle-request';
 import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@agentos/core/builtins/db-store/tests/pg-test-db';
+import {
   createSecretsDbStoreClient,
   type SecretsDbStoreClient,
   type VaultRecord,
@@ -21,11 +25,14 @@ function record(key: string, ownerUserId?: string): VaultRecord {
 }
 
 describe('secrets db-store client (real db-store handler)', () => {
+  let testDb: TestDatabase;
+  let ctx: Awaited<ReturnType<typeof createDb>>;
   let server: ReturnType<typeof Bun.serve>;
   let client: SecretsDbStoreClient;
 
   beforeAll(async () => {
-    const ctx = await createDb({ databasePath: ':memory:' });
+    testDb = await createTestDatabase('secrets_db');
+    ctx = await createDb({ databaseUrl: testDb.url });
     server = Bun.serve({
       port: 0,
       fetch: (request) => handleDbStoreRequest(ctx, request),
@@ -33,8 +40,10 @@ describe('secrets db-store client (real db-store handler)', () => {
     client = createSecretsDbStoreClient(`http://127.0.0.1:${server.port}`);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     server.stop(true);
+    await ctx?.close();
+    await testDb?.drop();
   });
 
   test('org and user rows with the same key never collide', async () => {

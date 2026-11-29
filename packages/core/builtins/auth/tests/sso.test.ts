@@ -1,10 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@agentos/core/builtins/db-store/tests/pg-test-db';
 
 function cookieHeaderFrom(response: Response): string {
   const cookies =
@@ -33,13 +34,14 @@ const MOCK_SSO = {
 };
 
 describe('auth SSO (Better Auth plugin)', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'agentos-auth-sso-'));
+  let testDb: TestDatabase;
   let ctx: Awaited<ReturnType<typeof createAuth>>;
   const originalFetch = globalThis.fetch;
 
   test('boots with SSO plugin + defaultSSO', async () => {
+    testDb = await createTestDatabase('auth_sso');
     ctx = await createAuth({
-      databasePath: join(dir, 'auth.sqlite'),
+      databaseUrl: testDb.url,
       baseURL: 'http://127.0.0.1:6110',
       secret: 'test-secret-at-least-32-characters-long!!',
       appOrigin: 'http://localhost:5173',
@@ -177,6 +179,6 @@ describe('auth SSO (Better Auth plugin)', () => {
   afterAll(async () => {
     globalThis.fetch = originalFetch;
     await ctx?.close();
-    rmSync(dir, { recursive: true, force: true });
+    await testDb?.drop();
   });
 });
