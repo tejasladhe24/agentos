@@ -1,6 +1,6 @@
 # Architecture
 
-AgentOS is a **convention-over-configuration** extension platform: an empty **Shell** host, **sandboxed UI iframes** (Comlink), and **per-feature HTTP backends** (Bun TS APIs or Python services), plus **driving builtins** for auth, data, cache, and AI.
+AgentOS is a **convention-over-configuration** extension platform: an empty **Shell** host, **sandboxed UI iframes** (Comlink), and **per-feature HTTP backends** (Bun TS APIs and/or decoupled **services** in Python, Rust, Go, …), plus **driving builtins** for auth, data, cache, and AI.
 
 ## High-level
 
@@ -14,9 +14,9 @@ Browser:  Shell (mountShell) + extension UI iframes
                   │         └─ Vite Connect adapter (@agentos/core/vite) in dev
                   │         └─ Bun.serve / host adapters under deploy/ in prod
                   ├─ /api/agent/*  → control plane → builtin ai / hitl
-                  └─ /api/ext/:id/* → proxy → Bun API or Python service
+                  └─ /api/ext/:id/* → proxy → Bun API and/or service
                                               │
-                                              └─ clients → builtins
+                                              └─ clients → builtins (optional for services)
                                                    auth | db-store | cache-store | ai | …
 ```
 
@@ -35,9 +35,9 @@ Browser:  Shell (mountShell) + extension UI iframes
 - Discovers builtins + customer extensions via Vite scanner → `virtual:agentos-registry` (dev); production hosts reuse the registry model (see `agentos start`).
 - Loads consumer `agentos.config.ts` → `virtual:agentos-config` (auth + branding runtime subset).
 - Serves consumer `public/` at `/_public/<path>` (dev + preview/build copy into `dist/_public/`). Missing `/_public/<file>` returns **HTTP 404** with a minimal HTML body (gateway answers before SPA fallback).
-- Proxies `/api/ext/:id/*` to upstream from `meta.json` (port, language `bun` | `python`) at `http://127.0.0.1:<port>` (sidecar-friendly). Dual Bun+Python extensions route `/api/ext/:id/_service/*` (or custom `service.mount`) to the Python port with the mount prefix stripped; other paths go to the Bun port.
+- Proxies `/api/ext/:id/*` to upstream from `meta.json` (port, language `bun` | `python` today) at `http://127.0.0.1:<port>` (sidecar-friendly). Dual Bun+service extensions route `/api/ext/:id/_service/*` (or custom `service.mount`) to the service port with the mount prefix stripped; other paths go to the Bun port. Services are language-agnostic processes; the CLI auto-starts **Python** via uvicorn — see [services.md](./services.md).
 - Disabled **customer** extensions → 403 + UI unmounted. **Builtins** cannot be disabled.
-- **Production:** `agentos start` (after `agentos build`) spawns builtins + customer Bun/Python like `dev` (no Vite), then `Bun.serve` on `PORT` (default **8080**): gateway → static `dist/` (incl. built iframe HTML) → SPA `index.html` fallback. Sets `AGENT_OS_GLOBAL_GATEWAY_URL` to `http://127.0.0.1:<port>`. `GET /healthz` means the gateway process is up (does not probe children; fatal builtin exit shuts down via ProcessManager). Vite preview is not the production server.
+- **Production:** `agentos start` (after `agentos build`) spawns builtins + customer Bun APIs and Python services like `dev` (no Vite), then `Bun.serve` on `PORT` (default **8080**): gateway → static `dist/` (incl. built iframe HTML) → SPA `index.html` fallback. Sets `AGENT_OS_GLOBAL_GATEWAY_URL` to `http://127.0.0.1:<port>`. `GET /healthz` means the gateway process is up (does not probe children; fatal builtin exit shuts down via ProcessManager). Vite preview is not the production server.
 
 ## Container image
 
@@ -97,22 +97,23 @@ See [builtins.md](./builtins.md). Hard rules:
 ## Customer features
 
 - **Extension** folder: `ui/`, `agent/`, optional `api/routes/` (Bun).
-- **Service** folder: Python FastAPI under `services/<id>/` when `meta.api.language === "python"` or when a Bun extension declares a sibling `meta.service` link.
+- **Service** folder: decoupled process under `services/<id>/` when `meta.api.language === "python"` or when a Bun extension declares a sibling `meta.service` link (Python first-class in the CLI; Rust/Go/etc. share the same contract — [services.md](./services.md)).
 
 ## Runtime tooling
 
-| Concern           | Tool                        |
-| ----------------- | --------------------------- |
-| Workspace install | **pnpm**                    |
-| Run TS/JS         | **Bun** (`bun run`, `bunx`) |
-| Python services   | **uv** / uvicorn            |
-| Host UI build     | Vite (via Bun)              |
+| Concern                 | Tool                                   |
+| ----------------------- | -------------------------------------- |
+| Workspace install       | **pnpm**                               |
+| Run TS/JS               | **Bun** (`bun run`, `bunx`)            |
+| Python services         | **uv** / uvicorn                       |
+| Other language services | Language toolchain (HTTP on meta port) |
+| Host UI build           | Vite (via Bun)                         |
 
 ## Related ADRs
 
 - [001 pnpm + Bun hybrid](./adr/001-pnpm-bun-hybrid.md)
 - [002 Better Auth owns auth+RBAC](./adr/002-better-auth-auth-rbac.md)
-- [003 Python services outside extensions](./adr/003-python-services-outside-extensions.md)
+- [003 Services outside extensions](./adr/003-python-services-outside-extensions.md)
 - [004 db-store sole SQL owner](./adr/004-db-store-sole-sql-owner.md)
 - [005 Comlink MessageChannel](./adr/005-comlink-messagechannel.md)
 - [006 Vercel AI SDK v7 owns platform AI](./adr/006-vercel-ai-sdk.md)

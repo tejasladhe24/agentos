@@ -10,7 +10,7 @@ For precise APIs and env tables, see [builtins.md](./builtins.md), [architecture
 
 ## 1. What AgentOS is (one paragraph)
 
-AgentOS is a **framework for building products as plug-in features**. Your product (a “consumer app”) mounts a shared **Shell** UI. Each feature is an **extension** (UI in a sandboxed iframe, optional Bun API, optional Python service). Shared platform jobs — login, database, files, AI, approvals, email — live in always-on **builtins**. You never give each feature its own `DATABASE_URL`; features call the platform instead.
+AgentOS is a **framework for building products as plug-in features**. Your product (a “consumer app”) mounts a shared **Shell** UI. Each feature is an **extension** (UI in a sandboxed iframe, optional Bun API, optional **service**). Services are standalone processes (Python, Rust, Go, …) decoupled from the AgentOS TS stack — for inference, media work, crawls, and similar. Shared platform jobs — login, database, files, AI, approvals, email — live in always-on **builtins**. You never give each feature its own `DATABASE_URL`; features call the platform instead.
 
 ---
 
@@ -21,10 +21,10 @@ agentos/
 ├── packages/
 │   ├── core/          # Framework: Shell, gateway, CLI, Bun API kit, builtins
 │   ├── ui/            # Shared buttons/inputs (shadcn + Tailwind)
-│   └── python/        # Python SDK (`agentos.*`) for services
+│   └── python/        # Optional Python SDK (`agentos.*`) for Python services
 ├── examples/
 │   └── client-app/    # Reference product (demo + crm-helper + invoice-bot)
-├── services/          # Sample Python backends (e.g. invoice-bot)
+├── services/          # Decoupled backends (sample: Python invoice-bot; may be Rust/Go/…)
 ├── templates/         # `agentos create` starters (minimal / extension / service)
 ├── deploy/
 │   ├── README.md      # Portable container contract + env checklist
@@ -39,7 +39,7 @@ agentos/
 | ------------------------- | ---------------------------------------------------------------------------------------------------- |
 | **`@agentos/core`**       | The platform: Shell, Comlink client, gateway HTTP handlers, Vite plugin, `agentos` CLI, all builtins |
 | **`@agentos/ui`**         | Shared React controls — use these instead of raw `<button>` / `<input>`                              |
-| **`agentos` (Python)**    | Same platform ideas for FastAPI services                                                             |
+| **`agentos` (Python)**    | Optional helpers for **Python** services talking to builtins                                         |
 | **`examples/client-app`** | A real product that mounts the Shell; prove the stack works end-to-end                               |
 | **`deploy/`**             | How the same Docker image is wired to a cloud (today: Cloudflare)                                    |
 
@@ -62,9 +62,9 @@ Gateway  (@agentos/core/gateway)
   │  Proxies /api/agent/* to AI / HITL control plane
   │
   ├── Bun API process     (extension api/routes, or a builtin)
-  └── Python service      (services/<id>/, when meta.json says so)
+  └── Service process     (services/<id>/ — Python / Rust / Go / …)
         │
-        └── calls builtins over HTTP
+        └── may call builtins over HTTP (not required to use an AgentOS SDK)
               auth · db-store · cache-store · files · ai · …
 ```
 
@@ -82,7 +82,7 @@ Lives under `examples/` (or a new app from `agentos create`). Owns:
 - `agentos.config.ts` — branding, auth flags, public-route config
 - `ui/dashboard.tsx` — Home screen (in-process, not an iframe)
 - `extensions/<id>/` — product features
-- `services/<id>/` — Python backends when needed
+- `services/<id>/` — decoupled high-performance / independent backends when needed
 - `src/env.ts` — secrets and env via `@t3-oss/env-core` (never put secrets in config)
 
 ### Extension (a feature)
@@ -91,7 +91,7 @@ Typical folder:
 
 ```text
 extensions/crm-helper/
-  meta.json          # id, icon, ports, optional Python link, public routes
+  meta.json          # id, icon, ports, optional service link, public routes
   ui/page.tsx        # main canvas (iframe)
   ui/sidebar.tsx     # left sidebar when this extension is active
   agent/             # tools / skills / instructions for the AI builtin
@@ -103,17 +103,17 @@ extensions/crm-helper/
 
 An extension can be:
 
-| Shape          | Meaning                                                               |
-| -------------- | --------------------------------------------------------------------- |
-| UI only        | Declarations + iframe UI                                              |
-| Bun API        | File-based routes on a loopback port                                  |
-| Python service | FastAPI under `services/<id>/`                                        |
-| Bun + Python   | Both; Python is reached at `/api/ext/<id>/_service/*` (ticket **83**) |
-| Worker         | Python `kind: "worker"` for long jobs / crawls (ticket **80**)        |
+| Shape         | Meaning                                                              |
+| ------------- | -------------------------------------------------------------------- |
+| UI only       | Declarations + iframe UI                                             |
+| Bun API       | File-based routes on a loopback port                                 |
+| Service       | Decoupled process under `services/<id>/` (Python first-class in CLI) |
+| Bun + service | Both; service reached at `/api/ext/<id>/_service/*` (ticket **83**)  |
+| Worker        | Service `kind: "worker"` for long jobs / crawls (ticket **80**)      |
 
 ### Builtin (platform feature)
 
-Always running. Customer code talks to them through `@agentos/core/api/*` or Python `agentos.*`.
+Always running. Extension Bun APIs talk to them through `@agentos/core/api/*`. Services may call the same HTTP contracts (Python may use optional `agentos.*`).
 
 | Builtin           | Plain English                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------------- |

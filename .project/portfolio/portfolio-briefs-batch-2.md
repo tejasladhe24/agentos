@@ -2,7 +2,7 @@
 
 Ten additional portfolio products. Batch 1 ([portfolio-briefs.md](./portfolio-briefs.md)) is vertical wedges (TrustDesk → PMAP). This batch covers **AI infrastructure / media / voice** and **classic enterprise systems** rebuilt as AgentOS consumer apps with an AI-native core wedge each.
 
-Shared rules: org tenancy (`71` / `121`), permission groups (epic `154`), `@agentos/ui`, Bun APIs + Python services where AI/workers need them, no portfolio membership roles. Do not start build tickets until the user explicitly asks.
+Shared rules: org tenancy (`71` / `121`), permission groups (epic `154`), `@agentos/ui`, Bun APIs + decoupled **services** (Python / Rust / Go / …) for inference, media, and other high-performance work, no portfolio membership roles. Do not start build tickets until the user explicitly asks.
 
 ## On this page
 

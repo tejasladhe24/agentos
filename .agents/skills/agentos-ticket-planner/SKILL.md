@@ -35,7 +35,7 @@ Produce a short plan with:
 1. **Goal** — restated from the ticket
 2. **Depends on** — prior tickets that must be done
 3. **Touches** — packages/paths (`packages/core/...`, `examples/...`, `services/...`)
-4. **Boundaries** — which kit applies (`/client` vs `/api` vs Python `agentos`)
+4. **Boundaries** — which kit applies (`/client` vs `/api` vs service under `services/`)
 5. **ADR risks** — any temptation to violate ADRs 001–005
 6. **Done when** — copy/adjust ticket checkboxes
 7. **Verify** — commands using **pnpm** (install) and **bun** (run), not node
@@ -66,7 +66,7 @@ Produce a short plan with:
 
 ### Boundary
 
-- UI → /client | API → /api/* (Bun) | Python → services/ + agentos
+- UI → /client | API → /api/* (Bun) | Service → services/ (any language; optional Python agentos)
 
 ### Risks / ADR
 
