@@ -178,19 +178,20 @@ Agents must never promote tickets to `done/` themselves.
 158. Permission policy editor + `<Can>` UI boundary
 159. Permission API enforcement pass
 160. User impersonation (`system_admin` any user; `org_admin` same-org members only)
-161. PMAP MVP (`examples/pmap`) — AI-native partner marketing automation
-162. ModelRouter MVP (`examples/modelrouter`) — multi-provider LLM router
-163. StudioOS MVP (`examples/studioos`) — AI content (image+) generator + CMS
-164. VoiceDesk MVP (`examples/voicedesk`) — custom voice AI agents
-165. LearnOS MVP (`examples/learnos`) — LMS
-166. CrmOS MVP (`examples/crmos`) — CRM
-167. ErpOS MVP (`examples/erpos`) — ERP lite
-168. PeopleOS MVP (`examples/peopleos`) — HRMS
-169. CollabOS MVP (`examples/collabos`) — project management + collaboration
-170. InsightOS MVP (`examples/insightos`) — AI BI / analytics
-171. KnowledgeOS MVP (`examples/knowledgeos`) — KMS
+161. Chore: Secrets page centered max-width layout (match Approvals)
+162. PMAP MVP (`examples/pmap`) — AI-native partner marketing automation
+163. ModelRouter MVP (`examples/modelrouter`) — multi-provider LLM router
+164. StudioOS MVP (`examples/studioos`) — AI content (image+) generator + CMS
+165. VoiceDesk MVP (`examples/voicedesk`) — custom voice AI agents
+166. LearnOS MVP (`examples/learnos`) — LMS
+167. CrmOS MVP (`examples/crmos`) — CRM
+168. ErpOS MVP (`examples/erpos`) — ERP lite
+169. PeopleOS MVP (`examples/peopleos`) — HRMS
+170. CollabOS MVP (`examples/collabos`) — project management + collaboration
+171. InsightOS MVP (`examples/insightos`) — AI BI / analytics
+172. KnowledgeOS MVP (`examples/knowledgeos`) — KMS
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**–**160**, **162**–**172**. `in-progress/` — **121**, **123**, **150**, **152**.
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**–**160**, **162**–**172**. `in-progress/` — **121**, **123**, **150**, **152**, **161**
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 

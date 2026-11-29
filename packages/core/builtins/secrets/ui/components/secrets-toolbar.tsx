@@ -1,3 +1,4 @@
+import { ArrowCounterClockwiseIcon, PlusIcon } from '@phosphor-icons/react';
 import { Button } from '@agentos/ui/components/button';
 import { Input } from '@agentos/ui/components/input';
 
@@ -19,32 +20,38 @@ export function SecretsToolbar({
   busy = false,
 }: SecretsToolbarProps) {
   return (
-    <div
-      className="flex flex-wrap items-center gap-2"
-      data-slot="secrets-toolbar"
-    >
+    <div className="flex items-center gap-2" data-slot="secrets-toolbar">
       <Input
-        className="max-w-xs"
+        className="min-w-0 flex-1"
         placeholder="Filter by key prefix…"
         value={filter}
         onChange={(event) => onFilterChange(event.target.value)}
         autoComplete="off"
         aria-label="Filter secrets by key"
       />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onRefresh}
-        disabled={busy}
-      >
-        Refresh
-      </Button>
-      {canCreate ? (
-        <Button type="button" size="sm" onClick={onCreate} disabled={busy}>
-          Create secret
+      <div className="flex shrink-0 items-center gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          onClick={onRefresh}
+          disabled={busy}
+          aria-label="Refresh secrets"
+        >
+          <ArrowCounterClockwiseIcon className="size-4" aria-hidden />
         </Button>
-      ) : null}
+        {canCreate ? (
+          <Button
+            type="button"
+            size="icon-sm"
+            onClick={onCreate}
+            disabled={busy}
+            aria-label="Create secret"
+          >
+            <PlusIcon className="size-4" aria-hidden />
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

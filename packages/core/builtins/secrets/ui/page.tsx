@@ -22,7 +22,6 @@ export default function SecretsPage() {
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [health, setHealth] = useState<SecretsHealth | null>(null);
-  const [orgId, setOrgId] = useState<string | null>(null);
   const [canWrite, setCanWrite] = useState(false);
   const [keys, setKeys] = useState<SecretListItem[]>([]);
   const [filter, setFilter] = useState('');
@@ -45,7 +44,6 @@ export default function SecretsPage() {
       );
       if (!listed.ok) {
         setKeys([]);
-        setOrgId(null);
         setCanWrite(false);
         if (listed.status === 403 || listed.status === 401) {
           setForbidden(true);
@@ -60,7 +58,6 @@ export default function SecretsPage() {
         }
         return;
       }
-      setOrgId(listed.data.orgId);
       setCanWrite(listed.data.canWrite);
       setKeys(listed.data.keys);
     } catch (err) {
@@ -147,7 +144,6 @@ export default function SecretsPage() {
       error={error}
       forbidden={forbidden}
       health={health}
-      orgId={orgId}
       canWrite={canWrite}
       keys={keys}
       filter={filter}
