@@ -22,8 +22,10 @@ import {
 } from './production';
 import {
   backfillEmailVerification,
+  buildPasswordResetUrl,
   buildVerificationUrl,
   markEmailVerified,
+  renderPasswordResetEmail,
   renderVerificationEmail,
   type SendAuthEmail,
 } from './email-verification';
@@ -73,11 +75,11 @@ export type CreateAuthOptions = {
    * @default http://localhost:5173
    */
   appOrigin?: string;
-  /** Override password-reset email sender (tests). Default logs the app URL. */
+  /** Override password-reset email sender (tests). Default uses `sendEmail`. */
   sendResetPassword?: BetterAuthSendResetPassword;
   /**
-   * Delivers the email-verification message. The server wires this to the
-   * notifications email provider. Default logs the message (dev).
+   * Delivers auth emails (verification and password reset). The server wires
+   * this to the notifications email provider. Default logs the message (dev).
    */
   sendEmail?: SendAuthEmail;
   /** Env bag for production / origin detection (defaults to `Bun.env`). */
@@ -228,18 +230,6 @@ export async function createAuth(
   });
   const ssoConfigured = (ssoPluginOptions.defaultSSO?.length ?? 0) > 0;
 
-  const sendResetPassword: BetterAuthSendResetPassword = async (
-    data,
-    request,
-  ) => {
-    if (options.sendResetPassword) {
-      await options.sendResetPassword(data, request);
-      return;
-    }
-    const resetUrl = `${appOrigin}/reset-password?token=${encodeURIComponent(data.token)}`;
-    console.info(`[auth] Password reset for ${data.user.email}: ${resetUrl}`);
-  };
-
   const sendEmail: SendAuthEmail =
     options.sendEmail ??
     (async (message) => {
@@ -248,10 +238,32 @@ export async function createAuth(
       );
     });
 
+  // Same sender as verification, so reset links go through the platform email
+  // provider too (they only used to be logged).
+  const sendResetPassword: BetterAuthSendResetPassword = async (
+    data,
+    request,
+  ) => {
+    if (options.sendResetPassword) {
+      await options.sendResetPassword(data, request);
+      return;
+    }
+    const url = buildPasswordResetUrl(appOrigin, data.token);
+    await sendEmail(renderPasswordResetEmail({ to: data.user.email, url }));
+  };
+
+  /**
+   * True while demo users are created. They sign up through the normal API, so
+   * without this each boot would mail a verification link to the demo
+   * addresses (real mail when a provider is configured).
+   */
+  let seeding = false;
+
   const sendVerificationEmail: BetterAuthSendVerificationEmail = async ({
     user,
     token,
   }) => {
+    if (seeding) return;
     const url = buildVerificationUrl(appOrigin, token);
     await sendEmail(renderVerificationEmail({ to: user.email, url }));
   };
@@ -306,8 +318,13 @@ export async function createAuth(
   const auth = betterAuth(betterAuthOptions) as Auth;
 
   if (shouldSeed) {
-    await seedDemoUser(auth, db, DEMO_ADMIN);
-    await seedDemoUser(auth, db, DEMO_VIEWER);
+    seeding = true;
+    try {
+      await seedDemoUser(auth, db, DEMO_ADMIN);
+      await seedDemoUser(auth, db, DEMO_VIEWER);
+    } finally {
+      seeding = false;
+    }
   }
 
   return {

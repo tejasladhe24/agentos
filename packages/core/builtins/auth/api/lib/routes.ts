@@ -479,6 +479,42 @@ export async function handleSignUp(
   }
 }
 
+/** Query value the login page turns into a message (`/login?verify=…`). */
+export type VerifyLinkOutcome = 'already' | 'expired' | 'invalid';
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * Better Auth redirects to `callbackURL` in every case: with `?error=<CODE>`
+ * on failure, plain on "already verified". Point those at `/login?verify=…`
+ * on the same origin. Non-redirect responses (no `callbackURL`) pass through.
+ */
+export function verifyWithoutSessionRedirect(response: Response): Response {
+  const location = response.headers.get('location');
+  if (!location || !REDIRECT_STATUSES.has(response.status)) return response;
+
+  // Relative callbacks stay relative; absolute ones keep their origin.
+  const placeholder = 'http://relative.invalid';
+  const target = new URL(location, placeholder);
+  const error = target.searchParams.get('error');
+  const outcome: VerifyLinkOutcome = !error
+    ? 'already'
+    : /expired/i.test(error)
+      ? 'expired'
+      : 'invalid';
+
+  const login = new URL('/login', target);
+  login.searchParams.set('verify', outcome);
+  const headers = new Headers(response.headers);
+  headers.set(
+    'location',
+    target.origin === placeholder
+      ? `${login.pathname}${login.search}`
+      : login.toString(),
+  );
+  return new Response(null, { status: response.status, headers });
+}
+
 /**
  * `GET /verify-email?token=…` — Better Auth marks the account verified and,
  * with `autoSignInAfterVerification`, sets the session cookie before it
@@ -492,9 +528,12 @@ export async function handleVerifyEmail(
   request: Request,
 ): Promise<Response> {
   const response = await ctx.auth.handler(request);
-  // No session cookie means the token was invalid or expired. Leave the
-  // caller's existing session alone.
-  if (!cookieHeaderFrom(response)) return response;
+  // No session cookie: the token was expired, invalid, or already used (the
+  // account may well be verified). Leave the caller's existing session alone
+  // and send them to the login page with a reason, instead of the app root
+  // where an anonymous visitor just bounces to a silent login form.
+  if (!cookieHeaderFrom(response))
+    return verifyWithoutSessionRedirect(response);
 
   const session = await ctx.auth.api.getSession({
     headers: headersWithAuthCookies(request, response),

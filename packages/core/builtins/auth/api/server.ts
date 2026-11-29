@@ -8,7 +8,7 @@ import { handleAuthRequest } from './lib/handle-request';
 
 const env = keys();
 
-// Verification mail uses the platform email provider (same env as notifications).
+// Verification and reset mail use the platform email provider (same env as notifications).
 // Going through `POST /notify` would need an org or session, so call the provider directly.
 const notifications = notificationsKeys();
 const authEmail = createProviders({
@@ -44,7 +44,7 @@ const ctx = await createAuth({
     });
     if (!result.ok) {
       throw new Error(
-        `[auth] verification email via ${result.provider} failed: ${result.error ?? 'unknown error'}`,
+        `[auth] email via ${result.provider} failed: ${result.error ?? 'unknown error'}`,
       );
     }
   },

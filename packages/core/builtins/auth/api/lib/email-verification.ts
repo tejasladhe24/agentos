@@ -42,6 +42,34 @@ export function renderVerificationEmail(input: {
   };
 }
 
+/** Reset link on the Shell origin (the `/reset-password` public page reads `token`). */
+export function buildPasswordResetUrl(
+  appOrigin: string,
+  token: string,
+): string {
+  const origin = appOrigin.replace(/\/+$/, '');
+  return `${origin}/reset-password?token=${encodeURIComponent(token)}`;
+}
+
+export function renderPasswordResetEmail(input: {
+  to: string;
+  url: string;
+  appName?: string;
+}): AuthEmailMessage {
+  const appName = input.appName ?? 'AgentOS';
+  return {
+    to: input.to,
+    subject: `Reset your ${appName} password`,
+    body: [
+      `Use this link to choose a new ${appName} password:`,
+      '',
+      input.url,
+      '',
+      'If you did not ask for a reset, you can ignore this email. Your password will not change.',
+    ].join('\n'),
+  };
+}
+
 /** Mark one user verified (demo seed users, backfill). */
 export async function markEmailVerified(
   db: AuthDb,

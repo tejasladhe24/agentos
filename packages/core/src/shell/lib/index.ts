@@ -31,10 +31,12 @@ export {
   normalizePathname,
   readNextParam,
   readResetToken,
+  readVerifyParam,
   registerAppNavigator,
   type AuthRouteFlags,
   type PublicAuthRoute,
   type PublicExtensionRoute,
+  type VerifyLinkOutcome,
 } from './auth/auth-routes';
 export {
   createRouteStoreSync,

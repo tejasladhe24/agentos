@@ -9,10 +9,13 @@ import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import {
   type AuthEmailMessage,
   backfillEmailVerification,
+  buildPasswordResetUrl,
   buildVerificationUrl,
+  renderPasswordResetEmail,
   renderVerificationEmail,
 } from '@agentos/core/builtins/auth/api/lib/email-verification';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
+import { verifyWithoutSessionRedirect } from '@agentos/core/builtins/auth/api/lib/routes';
 
 const BASE = 'http://127.0.0.1:6110';
 const APP = 'http://localhost:5173';
@@ -128,11 +131,56 @@ describe('email verification (email/password sign-up)', () => {
       `/verify-email?token=not-a-real-token&callbackURL=${encodeURIComponent(`${APP}/`)}`,
     );
     expect(bogus.status).toBe(302);
-    expect(bogus.headers.get('location')).toContain('error=');
+    expect(bogus.headers.get('location')).toBe(`${APP}/login?verify=invalid`);
     expect(cookieHeaderFrom(bogus)).toBe('');
 
     const signIn = await post('/sign-in', { email, password: 'password123' });
     expect(signIn.status).toBe(403);
+  });
+
+  test('reusing a link for an already-verified account lands on login with a reason', async () => {
+    const email = `reuse-${Date.now()}@example.com`;
+    await post('/sign-up', { email, password: 'password123', name: 'Reuse' });
+    const url = verificationUrlFor(sent, email);
+
+    const first = await get(`/verify-email${url.search}`);
+    expect(first.headers.get('location')).toBe(`${APP}/`);
+    expect(cookieHeaderFrom(first).length).toBeGreaterThan(0);
+
+    const again = await get(`/verify-email${url.search}`);
+    expect(again.status).toBe(302);
+    expect(again.headers.get('location')).toBe(`${APP}/login?verify=already`);
+    expect(cookieHeaderFrom(again)).toBe('');
+  });
+
+  test('demo seeding does not mail the seeded addresses', () => {
+    expect(sent.some((m) => m.to === DEMO_ADMIN.email)).toBe(false);
+  });
+
+  test('forgot-password mails the reset link through the same sender', async () => {
+    const email = `reset-${Date.now()}@example.com`;
+    await post('/sign-up', { email, password: 'password123', name: 'Reset' });
+    await get(`/verify-email${verificationUrlFor(sent, email).search}`);
+    const before = sent.length;
+
+    const res = await post('/forgot-password', { email });
+    expect(res.status).toBe(200);
+
+    // Better Auth may run the send after responding; give it a tick.
+    await Bun.sleep(25);
+    const mails = sent.slice(before).filter((m) => m.to === email);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.subject).toContain('Reset');
+    const link = new URL(mails[0]!.body.match(/https?:\/\/\S+/)![0]);
+    expect(link.origin).toBe(APP);
+    expect(link.pathname).toBe('/reset-password');
+    expect(link.searchParams.get('token')).toBeTruthy();
+
+    const unknown = `nobody-reset-${Date.now()}@example.com`;
+    const none = await post('/forgot-password', { email: unknown });
+    expect(none.status).toBe(200);
+    await Bun.sleep(25);
+    expect(sent.some((m) => m.to === unknown)).toBe(false);
   });
 
   test('resend mails unverified accounts and stays silent for unknown addresses', async () => {
@@ -166,6 +214,31 @@ describe('email verification (email/password sign-up)', () => {
   });
 });
 
+describe('verifyWithoutSessionRedirect', () => {
+  const redirect = (location: string, status = 302) =>
+    new Response(null, { status, headers: { location } });
+
+  test.each([
+    [`${APP}/`, `${APP}/login?verify=already`],
+    [`${APP}/?error=TOKEN_EXPIRED`, `${APP}/login?verify=expired`],
+    [`${APP}/?error=INVALID_TOKEN`, `${APP}/login?verify=invalid`],
+    [`${APP}/?error=USER_NOT_FOUND`, `${APP}/login?verify=invalid`],
+    ['/?error=token_expired', '/login?verify=expired'],
+  ])('%s → %s', (from, to) => {
+    expect(
+      verifyWithoutSessionRedirect(redirect(from)).headers.get('location'),
+    ).toBe(to);
+  });
+
+  test('keeps the status and non-redirect responses untouched', () => {
+    expect(verifyWithoutSessionRedirect(redirect(`${APP}/`, 307)).status).toBe(
+      307,
+    );
+    const json = new Response('{"error":"x"}', { status: 400 });
+    expect(verifyWithoutSessionRedirect(json)).toBe(json);
+  });
+});
+
 describe('verification link and email helpers', () => {
   test('buildVerificationUrl routes through the Shell origin and strips trailing slashes', () => {
     const url = new URL(
@@ -176,6 +249,18 @@ describe('verification link and email helpers', () => {
     expect(url.searchParams.get('token')).toBe('abc');
     expect(url.searchParams.get('callbackURL')).toBe(
       'https://app.example.com/',
+    );
+  });
+
+  test('renderPasswordResetEmail puts the link in the body', () => {
+    const message = renderPasswordResetEmail({
+      to: 'a@example.com',
+      url: buildPasswordResetUrl('https://app.example.com/', 'a b'),
+      appName: 'Acme',
+    });
+    expect(message.subject).toBe('Reset your Acme password');
+    expect(message.body).toContain(
+      'https://app.example.com/reset-password?token=a%20b',
     );
   });
 
