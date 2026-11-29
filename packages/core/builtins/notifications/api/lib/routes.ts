@@ -89,7 +89,21 @@ export async function handleHealth(): Promise<Response> {
   return json({ ok: true, backend: 'db-store' });
 }
 
-export async function handleRecent(deps: NotifyRouteDeps): Promise<Response> {
+export async function handleRecent(
+  deps: NotifyRouteDeps,
+  request: Request,
+): Promise<Response> {
+  const org = await ensureOrg(deps, request);
+  if (!org.ok) {
+    return json({ error: org.error }, { status: org.status });
+  }
+  const denied = await ensurePermission(
+    deps,
+    request,
+    org,
+    PERMISSION_EMAIL_READ,
+  );
+  if (denied) return denied;
   try {
     return json({ notifications: await deps.store.list() });
   } catch (error) {
@@ -567,7 +581,7 @@ export const NOTIFY_EXACT_ROUTES: ReadonlyArray<{
   handle: NotifyRouteHandler;
 }> = [
   { method: 'GET', path: '/health', handle: () => handleHealth() },
-  { method: 'GET', path: '/recent', handle: (d) => handleRecent(d) },
+  { method: 'GET', path: '/recent', handle: (d, r) => handleRecent(d, r) },
   {
     method: 'GET',
     path: '/deliveries',

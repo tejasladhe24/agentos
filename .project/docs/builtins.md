@@ -161,16 +161,16 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 
 **Role admin APIs** (require `org_admin` + `orgAdminCan` capability, or `system_admin`; permission `auth.roles.manage` is seeded on `system_admin` / `org_admin`):
 
-| Method | Path                                    | Role                                                             |
-| ------ | --------------------------------------- | ---------------------------------------------------------------- |
-| `GET`  | `/api/ext/auth/permission-catalog`      | Aggregated `meta.json` permission resources/actions (ticket 156) |
-| `GET`  | `/api/ext/auth/roles`                   | Role catalog + `role_permissions` rows                           |
-| `GET`  | `/api/ext/auth/orgs/members`            | Members of the active org with roles                             |
-| `POST` | `/api/ext/auth/orgs/members/roles`      | `{ userId, role }` — `org_admin` \| `org_member` only            |
-| `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets    |
-| `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants for a role          |
+| Method | Path                                    | Role                                                                                      |
+| ------ | --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET`  | `/api/ext/auth/permission-catalog`      | Aggregated `meta.json` permission resources/actions (ticket 156)                          |
+| `GET`  | `/api/ext/auth/roles`                   | Role catalog + `role_permissions` rows                                                    |
+| `GET`  | `/api/ext/auth/orgs/members`            | Members of the active org with roles                                                      |
+| `POST` | `/api/ext/auth/orgs/members/roles`      | `{ userId, role }` — `org_admin` \| `org_member` only                                     |
+| `POST` | `/api/ext/auth/orgs/members/remove`     | `{ userId }` — remove member; purges their user-owned secrets                             |
+| `PUT`  | `/api/ext/auth/roles/:role/permissions` | `{ permissions: string[] }` — replace grants (`orgAdminCan: roles` + `auth.roles.manage`) |
 
-**Permission groups (tickets 157–158)** — org-scoped named rule sets (product/app access). Mutating APIs require `system_admin` or `org_admin` with `orgAdminCan` including `roles` (and `auth.roles.manage`). Group create/update/delete and membership changes are audited. Auth Settings › Organization ships a catalog-driven editor (resource → actions); free-text role permission editing is advanced/operator-only. UI surfaces gate with `<Can>` / `useCan` from `@agentos/core/client`.
+**Permission groups (tickets 157–159)** — org-scoped named rule sets (product/app access). Mutating APIs require `system_admin` or `org_admin` with `orgAdminCan` including `roles` (and `auth.roles.manage`). Group create/update/delete and membership/rule changes are audited and **invalidate** the soft-fail permission cache for affected users. Auth Settings › Organization ships a catalog-driven editor (resource → actions); free-text role permission editing is advanced/operator-only. UI surfaces gate with `<Can>` / `useCan` from `@agentos/core/client`. Sensitive builtin routes enforce the same catalog strings via `requirePermissions` / `checkPermission` (ticket 159).
 
 | Method   | Path                                                  | Role                                                       |
 | -------- | ----------------------------------------------------- | ---------------------------------------------------------- |
@@ -184,7 +184,7 @@ When `AGENT_OS_GLOBAL_APP_ORIGIN` or `AGENT_OS_EXT_AUTH_BASE_URL` is `https:`, a
 | `DELETE` | `/api/ext/auth/permission-groups/:id/members/:userId` | Unassign                                                   |
 | `GET`    | `/api/ext/auth/permissions/effective`                 | Effective permission list for self (`?userId=` for admins) |
 
-`POST /permissions/check` resolves **role defaults ∪ permission-group grants** for the active org. Seeded role defaults: `system_admin` / `org_admin` → `*`; `org_member` → baseline reads (`auth.session.read`, `files.read`, `audit.read`, `email.read`, `email.send`); `external_viewer` → `auth.session.read` (token claim only). Extra product grants come from permission groups, not new membership roles.
+`POST /permissions/check` resolves **role defaults ∪ permission-group grants** for the active org. Seeded role defaults: `system_admin` / `org_admin` → `*`; `org_member` → baseline (`auth.session.read`, `files.read`, `audit.read`, `email.read`, `email.send`, `ai.use`); `external_viewer` → `auth.session.read` (token claim only). Extra product grants (e.g. `files.write`, `secrets.write`) come from permission groups, not new membership roles. Notifications inbox/`email.*` delivery history borrow the inbound-email catalog; AI inference requires `ai.use`; BYOK Settings cards require `integrations.manage` (declared on the notifications catalog).
 
 **SSO → groups:** store optional ids on the org SSO connection as `roleMappingJson`: `{ "permissionGroupIds": ["pg_…"] }`. On IdP provision into that org, auth assigns those groups when they belong to the org.
 

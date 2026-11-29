@@ -9,6 +9,16 @@
     "language": "bun",
     "port": 6117
   },
+  "permissions": {
+    "resource": "integrations",
+    "label": "Integrations",
+    "actions": [
+      {
+        "id": "manage",
+        "label": "Configure AI, email, and SMS providers"
+      }
+    ]
+  },
   "settings": [
     {
       "id": "sms",

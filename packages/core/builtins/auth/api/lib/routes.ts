@@ -6,7 +6,12 @@ import {
 } from '@agentos/core/api/secrets';
 import type { OrgAdminCapability } from '@agentos/core/config';
 
-import { ORG_ROLE_MEMBER, SYSTEM_ADMIN_ROLE } from './constants';
+import {
+  ORG_ROLE_MEMBER,
+  PERMISSION_ROLES_MANAGE,
+  SYSTEM_ADMIN_ROLE,
+} from './constants';
+import { invalidateUsersPermissionCache } from './invalidate-permission-cache';
 import type { AuthContext } from './create-auth';
 import {
   emailParts,
@@ -163,6 +168,7 @@ async function requireOrgCapability(
   request: Request,
   capability: OrgAdminCapability,
   orgIdOverride?: string,
+  options?: { permission?: string },
 ): Promise<
   | { ok: true; session: AuthSession; orgId: string; isOperator: boolean }
   | { ok: false; response: Response }
@@ -197,6 +203,20 @@ async function requireOrgCapability(
       ok: false,
       response: json({ error: 'forbidden' }, { status: 403 }),
     };
+  }
+  if (options?.permission) {
+    const hasPerm = await userHasPermission(
+      ctx.db,
+      session.user.id,
+      options.permission,
+      orgId,
+    );
+    if (!hasPerm && !operator) {
+      return {
+        ok: false,
+        response: json({ error: 'forbidden' }, { status: 403 }),
+      };
+    }
   }
   return { ok: true, session, orgId, isOperator: operator };
 }
@@ -1011,7 +1031,9 @@ export async function handleDeleteRole(
   request: Request,
   path: string,
 ): Promise<Response> {
-  const gate = await requireOrgCapability(ctx, request, 'members');
+  const gate = await requireOrgCapability(ctx, request, 'roles', undefined, {
+    permission: PERMISSION_ROLES_MANAGE,
+  });
   if (!gate.ok) return gate.response;
   const role = decodeURIComponent(path.slice('/roles/'.length)).trim();
   if (!role) {
@@ -1265,7 +1287,9 @@ export async function handleSetRolePermissions(
   request: Request,
   path: string,
 ): Promise<Response> {
-  const gate = await requireOrgCapability(ctx, request, 'members');
+  const gate = await requireOrgCapability(ctx, request, 'roles', undefined, {
+    permission: PERMISSION_ROLES_MANAGE,
+  });
   if (!gate.ok) return gate.response;
   const role = decodeURIComponent(
     path.slice('/roles/'.length, -'/permissions'.length),
@@ -1287,6 +1311,12 @@ export async function handleSetRolePermissions(
       error instanceof Error ? error.message : 'update role permissions failed';
     return json({ error: message }, { status: 400 });
   }
+  const members = await listOrgMembers(ctx.db, gate.orgId);
+  await invalidateUsersPermissionCache(
+    ctx,
+    gate.orgId,
+    members.map((m) => m.userId),
+  );
   const catalog = await listRolePermissions(ctx.db);
   return json({
     role,

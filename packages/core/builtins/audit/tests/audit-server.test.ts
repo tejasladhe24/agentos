@@ -264,6 +264,25 @@ describe('builtin audit server', () => {
       new Request('http://127.0.0.1:6119/entries'),
     );
     expect((await other.json()).entries).toHaveLength(0);
+
+    // Session callers cannot append audit rows (peer/header only).
+    const sessionPost = await handleAuditRequest(
+      {
+        db,
+        resolveOrg: async () => ({
+          ok: true,
+          orgId: 'org-1',
+          via: 'session',
+        }),
+        checkPermission: async () => 'ok',
+      },
+      new Request('http://127.0.0.1:6119/entries', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'hack.attempt' }),
+      }),
+    );
+    expect(sessionPost.status).toBe(403);
   });
 });
 

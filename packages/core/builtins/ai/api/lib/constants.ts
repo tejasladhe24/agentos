@@ -22,3 +22,6 @@ export const ALLOWED_ATTACHMENT_MEDIA_TYPES = new Set([
   'image/webp',
   'image/gif',
 ]);
+
+/** Catalog permission: run generate/chat/embed/image. */
+export const PERMISSION_AI_USE = 'ai.use';
