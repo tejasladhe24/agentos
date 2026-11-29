@@ -19,6 +19,11 @@ export { ChatPanel } from './chrome/chat-panel';
 export { ForgotPasswordPage } from './auth/forgot-password-page';
 export { LoginPage, type LoginPageProps } from './auth/login-page';
 export {
+  BackendUnavailablePage,
+  type BackendUnavailablePageBranding,
+  type BackendUnavailablePageProps,
+} from './auth/backend-unavailable-page';
+export {
   NotFoundPage,
   type NotFoundPageBranding,
   type NotFoundPageProps,

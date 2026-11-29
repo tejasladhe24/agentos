@@ -194,4 +194,16 @@ export {
   type ShellUiState,
   type ShellView,
 } from './chrome/store';
+export {
+  AUTH_HEALTH_PATH,
+  BACKEND_HEALTH_INTERVAL_MS,
+  BACKEND_HEALTH_MAX_ATTEMPTS,
+  BackendUnavailableError,
+  ensureBackendReady,
+  GATEWAY_HEALTH_PATH,
+  resetBackendReadyCache,
+  waitForBackendReady,
+  type HealthFetch,
+  type WaitForBackendReadyOptions,
+} from './chrome/wait-for-backend';
 export { withThemeQuery } from './ui-contribs/with-theme-query';
