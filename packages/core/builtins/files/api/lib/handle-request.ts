@@ -1,4 +1,11 @@
 import { parseFileRef, PLATFORM_MOUNT_ID } from '@agentos/core/api/files-ref';
+import { createDbPlansStore, STORAGE_LIMIT_REACHED } from '@agentos/core/plans';
+import {
+  createDbUsageCountersStore,
+  METER_STORAGE_PLATFORM_BYTES,
+  recordMeterDelta,
+  resolveUsageLimitsDisabled,
+} from '@agentos/core/usage';
 
 import {
   LIST_PAGE_SIZE,
@@ -32,6 +39,7 @@ import {
   listTrashItems,
   maxUploadBytes,
   mountIdOfRecord,
+  mountUsage,
   permanentDelete,
   readObject,
   relativeFromIndexKey,
@@ -646,6 +654,38 @@ export async function handleFilesRequest(
         );
       }
 
+      // Ticket 124/125: platform mount storageBytes plan limit + meter.
+      if (scope.mount.id === PLATFORM_MOUNT_ID) {
+        try {
+          const limitsOff = await resolveUsageLimitsDisabled();
+          if (!limitsOff) {
+            const plans = createDbPlansStore();
+            const assignment = await plans.getOrgPlan(org.orgId);
+            const plan = assignment
+              ? await plans.getPlan(assignment.planId)
+              : undefined;
+            const limit = plan?.limits.storageBytes;
+            if (typeof limit === 'number' && limit > 0) {
+              const usage = await mountUsage(ctx, scope);
+              if (usage.bytes + body.bytes.byteLength > limit) {
+                return json(
+                  {
+                    error: STORAGE_LIMIT_REACHED,
+                    message: `Platform storage limit reached (${limit} bytes). Upgrade the plan or free space.`,
+                    limit,
+                    used: usage.bytes,
+                    meter: METER_STORAGE_PLATFORM_BYTES,
+                  },
+                  { status: 403 },
+                );
+              }
+            }
+          }
+        } catch {
+          // plans unavailable — do not block uploads
+        }
+      }
+
       await store.put(absKey, body.bytes, { contentType: body.contentType });
       invalidateLive(ctx, scope);
       await indexPutLive(
@@ -655,6 +695,14 @@ export async function handleFilesRequest(
         body.bytes.byteLength,
         body.contentType,
       );
+      if (scope.mount.id === PLATFORM_MOUNT_ID) {
+        void recordMeterDelta(
+          createDbUsageCountersStore(),
+          org.orgId,
+          METER_STORAGE_PLATFORM_BYTES,
+          body.bytes.byteLength,
+        );
+      }
       return json({
         ok: true,
         key: absKey,

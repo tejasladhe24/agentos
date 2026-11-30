@@ -16,7 +16,19 @@ import { handleAiIntegrationRoutes } from './lib/ai-integration-routes';
 import { AI_PORT, DEFAULT_GATEWAY_URL } from './lib/constants';
 import { createAiModels, getCachedAiModels } from './lib/create-model';
 import { handleAiRequest } from './lib/handle-request';
-import { createAuditUsageRecorder } from './lib/usage-attribution';
+import {
+  createPlanUsageGate,
+  resolveAiLimitsDisabled,
+} from './lib/plan-usage-gate';
+import {
+  composeUsageRecorders,
+  createAuditUsageRecorder,
+} from './lib/usage-attribution';
+import {
+  createDbUsageCountersStore,
+  createMeterUsageRecorder,
+} from './lib/usage-meter';
+import { handleUsageRoutes } from './lib/usage-routes';
 
 const env = keys();
 
@@ -64,7 +76,81 @@ const handleIntegrations = (request: Request) =>
     request,
   );
 
-const recordUsage = createAuditUsageRecorder();
+const usageCounters = createDbUsageCountersStore();
+const recordUsage = composeUsageRecorders(
+  createMeterUsageRecorder(usageCounters),
+  createAuditUsageRecorder(),
+);
+const limitsDisabled = await resolveAiLimitsDisabled();
+const checkUsage = createPlanUsageGate({
+  counters: usageCounters,
+  limitsDisabled,
+});
+
+async function sessionFlags(request: Request): Promise<{
+  orgId?: string;
+  isSystemAdmin: boolean;
+  isOrgAdmin: boolean;
+}> {
+  const cookie = request.headers.get('cookie');
+  const headerOrg = request.headers.get('x-agentos-org-id')?.trim();
+  if (!cookie) {
+    return {
+      orgId: headerOrg || undefined,
+      isSystemAdmin: false,
+      isOrgAdmin: Boolean(headerOrg),
+    };
+  }
+  const authBase = (
+    Bun.env.AGENT_OS_AUTH_API_BASE ?? 'http://127.0.0.1:6110'
+  ).replace(/\/$/, '');
+  try {
+    const res = await fetch(`${authBase}/session`, { headers: { cookie } });
+    if (!res.ok) {
+      return {
+        orgId: headerOrg || undefined,
+        isSystemAdmin: false,
+        isOrgAdmin: false,
+      };
+    }
+    const body = (await res.json()) as {
+      orgId?: string | null;
+      roles?: string[];
+      orgRole?: string | null;
+    };
+    const roles = Array.isArray(body.roles) ? body.roles : [];
+    const orgId =
+      (typeof body.orgId === 'string' && body.orgId.trim()
+        ? body.orgId.trim()
+        : undefined) ||
+      headerOrg ||
+      undefined;
+    return {
+      orgId,
+      isSystemAdmin: roles.includes('system_admin'),
+      isOrgAdmin:
+        body.orgRole === 'org_admin' || roles.includes('system_admin'),
+    };
+  } catch {
+    return {
+      orgId: headerOrg || undefined,
+      isSystemAdmin: false,
+      isOrgAdmin: false,
+    };
+  }
+}
+
+const handleUsage = (request: Request) =>
+  handleUsageRoutes(
+    {
+      counters: usageCounters,
+      limitsDisabled,
+      resolveOrgId: async (req) => (await sessionFlags(req)).orgId,
+      checkSystemAdmin: async (req) => (await sessionFlags(req)).isSystemAdmin,
+      checkOrgAdmin: async (req) => (await sessionFlags(req)).isOrgAdmin,
+    },
+    request,
+  );
 
 const server = Bun.serve({
   port,
@@ -75,7 +161,9 @@ const server = Bun.serve({
         gatewayUrl,
         resolveModels,
         handleIntegrations,
+        handleUsage,
         recordUsage,
+        checkUsage,
         checkPermission,
       },
       request,

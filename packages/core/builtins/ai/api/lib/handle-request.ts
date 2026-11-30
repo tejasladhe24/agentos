@@ -24,8 +24,10 @@ import {
 } from './resolve-attachments';
 import { fetchAgentRegistry, runChat } from './run-chat';
 import {
+  USAGE_LIMIT_REACHED_MESSAGE,
   usageTokens,
   type AiOperation,
+  type AiUsageGate,
   type AiUsageRecorder,
 } from './usage-attribution';
 
@@ -44,6 +46,11 @@ export type AiHandlerContext = {
   handleIntegrations?: (request: Request) => Promise<Response | null>;
   recordUsage?: AiUsageRecorder;
   /**
+   * Pre-call platform usage gate (ticket 125). Only consulted when
+   * `source === 'platform'` and `orgId` is set; BYOK always skips.
+   */
+  checkUsage?: AiUsageGate;
+  /**
    * Gate inference (`/generate-text`, `/chat`, …) with `ai.use`.
    * Peer/header callers that skip RBAC should inject a check that returns `ok`.
    */
@@ -51,6 +58,8 @@ export type AiHandlerContext = {
     request: Request,
     permission: string,
   ) => Promise<AiPermissionResult>;
+  /** Ticket 125 usage views (`/usage`, `/usage/all`, `/usage/export`). */
+  handleUsage?: (request: Request) => Promise<Response | null>;
 };
 
 function json(data: unknown, init: ResponseInit = {}): Response {
@@ -160,6 +169,11 @@ export async function handleAiRequest(
     if (handled) return handled;
   }
 
+  if (ctx.handleUsage) {
+    const usage = await ctx.handleUsage(request);
+    if (usage) return usage;
+  }
+
   const operation = OPERATIONS[path];
   if (method !== 'POST' || !operation) {
     return json({ error: 'not found' }, { status: 404 });
@@ -205,6 +219,30 @@ export async function handleAiRequest(
 
   try {
     if (ctx.resolveModels) resolved = await ctx.resolveModels(request);
+
+    if (ctx.checkUsage && resolved.source === 'platform' && resolved.orgId) {
+      const gate = await ctx.checkUsage({
+        orgId: resolved.orgId,
+        source: resolved.source,
+        operation,
+      });
+      if (!gate.ok) {
+        return json(
+          {
+            error: gate.error,
+            message: gate.message || USAGE_LIMIT_REACHED_MESSAGE,
+            ...(gate.meter !== undefined ? { meter: gate.meter } : {}),
+            ...(gate.limit !== undefined ? { limit: gate.limit } : {}),
+            ...(gate.used !== undefined ? { used: gate.used } : {}),
+          },
+          {
+            status: 403,
+            headers: { [AI_SOURCE_HEADER]: resolved.source },
+          },
+        );
+      }
+    }
+
     const { models } = resolved;
     switch (path) {
       case '/generate-text': {

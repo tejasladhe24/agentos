@@ -25,3 +25,15 @@ export const ALLOWED_ATTACHMENT_MEDIA_TYPES = new Set([
 
 /** Catalog permission: run generate/chat/embed/image. */
 export const PERMISSION_AI_USE = 'ai.use';
+
+/**
+ * Tenant collection for per-org period counters (ticket 125 foundation).
+ * Soft-tenancy via db-store `X-AgentOS-Org-Id` — not a platform collection.
+ */
+export const USAGE_COUNTERS_COLLECTION = 'usage_counters';
+
+/** Platform-key AI token meter (input + output; image/embed units when no tokens). */
+export const METER_AI_PLATFORM_TOKENS = 'ai.platform.tokens';
+
+/** Org BYOK AI token meter (visible, not limited by the platform gate). */
+export const METER_AI_ORG_TOKENS = 'ai.org.tokens';

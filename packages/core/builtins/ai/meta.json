@@ -41,6 +41,26 @@
           "id": "ai-provider",
           "label": "AI provider",
           "hint": "own key byok provider model chat embedding image api key test platform default"
+        },
+        {
+          "id": "ai-usage",
+          "label": "Usage this period",
+          "hint": "tokens platform byok limit metering billing"
+        }
+      ]
+    },
+    {
+      "id": "ai-usage-ops",
+      "label": "AI usage",
+      "description": "Platform AI usage across organizations.",
+      "icon": "ChartBar",
+      "group": "Platform",
+      "scope": "deployment",
+      "entries": [
+        {
+          "id": "ai-usage-export",
+          "label": "Export usage",
+          "hint": "csv export operator metering"
         }
       ]
     }

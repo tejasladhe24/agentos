@@ -8,14 +8,17 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { loadAgentosConfig } from '@agentos/core/config';
 import {
   createArmableEnableStatePersister,
   createDbStoreEnableStatePersister,
   createExtensionEnableState,
   createGateway,
+  createPlansEnablement,
   hydrateExtensionEnableStateWithRetry,
   requestPathname,
 } from '@agentos/core/gateway';
+import { createDbPlansStore } from '@agentos/core/plans';
 import { scanExtensions } from '@agentos/core/vite';
 
 import { corePackageRoot } from './paths';
@@ -143,6 +146,13 @@ export async function runStart(
   );
   const publicRoot = join(distRoot, '_public');
 
+  const fileConfig = await loadAgentosConfig(consumerRoot);
+  const plansDisabled = fileConfig.tenancy.orgs === 'single';
+  const plansEnablement = createPlansEnablement(
+    plansDisabled ? undefined : createDbPlansStore(),
+    { plansDisabled },
+  );
+
   const gateway = createGateway({
     getModel,
     enableState,
@@ -150,6 +160,7 @@ export async function runStart(
     getPublicRoot: () => publicRoot,
     resolveHtmlScriptSrc: () => '',
     serveExtHtml: false,
+    plansEnablement,
   });
 
   const fetchHandler = createStartFetchHandler({ distRoot, gateway });

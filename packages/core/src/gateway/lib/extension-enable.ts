@@ -1,5 +1,6 @@
 import {
   applyExtensionEnable,
+  isLockedExtension,
   parseEnabledFlag,
   type ExtensionEnableState,
 } from './enable-state';
@@ -13,7 +14,9 @@ import {
   methodNotAllowedResponse,
   requestPathname,
 } from './http';
-import type { GatewayHandler, RegistryModel } from './types';
+import type { PlansEnablement } from './plans-enablement';
+import { resolveRequestOrgId } from './resolve-request-org';
+import type { GatewayHandler, ProxyFetch, RegistryModel } from './types';
 
 const ENABLE_PATH_RE = /^\/api\/extensions\/([^/]+)\/enable\/?$/;
 const ENABLE_STATE_PATH = '/api/extensions/enable-state';
@@ -100,12 +103,41 @@ export async function handleExtensionEnableRequest(
   });
 }
 
-/** `GET /api/extensions/enable-state` → `{ enabledById }`. */
-export function handleExtensionEnableStateGet(
+/**
+ * `GET /api/extensions/enable-state` → `{ enabledById }`.
+ * When plans are active, marks plan-excluded customer extensions as disabled
+ * for the session org so the Shell Activity Bar matches the proxy (ticket 124).
+ */
+export async function handleExtensionEnableStateGet(
   state: ExtensionEnableState,
-): Response {
+  options: {
+    getModel?: () => RegistryModel;
+    plansEnablement?: PlansEnablement;
+    request?: Request;
+    fetchImpl?: ProxyFetch;
+  } = {},
+): Promise<Response> {
+  const map = new Map(state.enabledById);
+  const { getModel, plansEnablement, request, fetchImpl } = options;
+  if (
+    getModel &&
+    plansEnablement &&
+    !plansEnablement.plansDisabled &&
+    request
+  ) {
+    const orgId = await resolveRequestOrgId(request, { fetchImpl });
+    for (const extension of getModel().extensions) {
+      if (isLockedExtension(extension)) continue;
+      if (!state.isEnabled(extension)) {
+        map.set(extension.id, false);
+        continue;
+      }
+      const ok = await plansEnablement.isAvailable(extension, orgId);
+      if (!ok) map.set(extension.id, false);
+    }
+  }
   return jsonResponse(200, {
-    enabledById: serializeEnableOverrides(state.enabledById),
+    enabledById: serializeEnableOverrides(map),
   });
 }
 
@@ -118,6 +150,8 @@ export function createExtensionEnableHandler(
   getModel: () => RegistryModel,
   state: ExtensionEnableState,
   persister?: EnableStatePersister,
+  plansEnablement?: PlansEnablement,
+  fetchImpl?: ProxyFetch,
 ): GatewayHandler {
   return async (request) => {
     const pathname = requestPathname(request);
@@ -132,7 +166,12 @@ export function createExtensionEnableHandler(
           headers: { 'Content-Type': 'application/json; charset=utf-8' },
         });
       }
-      return handleExtensionEnableStateGet(state);
+      return handleExtensionEnableStateGet(state, {
+        getModel,
+        plansEnablement,
+        request,
+        fetchImpl,
+      });
     }
 
     const parsed = parseExtensionEnablePath(pathname);

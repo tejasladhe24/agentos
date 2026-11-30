@@ -1,6 +1,9 @@
+import { FEATURE_NOT_IN_PLAN } from '@agentos/core/plans';
 import { DEFAULT_SERVICE_MOUNT } from '@agentos/core/vite/lib/types';
 import type { ExtensionEnableState } from './enable-state';
-import { plainResponse } from './http';
+import { jsonResponse, plainResponse } from './http';
+import type { PlansEnablement } from './plans-enablement';
+import { resolveRequestOrgId } from './resolve-request-org';
 import type {
   GatewayHandler,
   ProxyFetch,
@@ -113,6 +116,7 @@ export function createExtApiProxyHandler(
   getModel: () => RegistryModel,
   state: ExtensionEnableState,
   fetchImpl: ProxyFetch = globalThis.fetch,
+  plansEnablement?: PlansEnablement,
 ): GatewayHandler {
   return async (request) => {
     const url = new URL(request.url);
@@ -130,6 +134,18 @@ export function createExtApiProxyHandler(
 
     if (!state.isEnabled(extension)) {
       return plainResponse(403, `Extension disabled: ${parsed.extensionId}`);
+    }
+
+    if (plansEnablement && !plansEnablement.plansDisabled) {
+      const orgId = await resolveRequestOrgId(request, { fetchImpl });
+      const ok = await plansEnablement.isAvailable(extension, orgId);
+      if (!ok) {
+        return jsonResponse(403, {
+          error: FEATURE_NOT_IN_PLAN,
+          extensionId: parsed.extensionId,
+          message: `Extension not included in this organization's plan: ${parsed.extensionId}`,
+        });
+      }
     }
 
     const upstream = resolveUpstream(extension, parsed.targetPath);

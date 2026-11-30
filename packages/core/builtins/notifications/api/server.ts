@@ -5,6 +5,10 @@ import {
   createSessionPermissionCheck,
   watchIntegrationChanges,
 } from '@agentos/core/api/integrations';
+import {
+  createDbUsageCountersStore,
+  resolveUsageLimitsDisabled,
+} from '@agentos/core/usage';
 
 import { keys } from './env';
 import { NOTIFICATIONS_PORT } from './lib/constants';
@@ -49,10 +53,15 @@ const integrations = createIntegrationsKit(
 );
 watchIntegrationChanges(integrations);
 
+const usageCounters = createDbUsageCountersStore();
+const usageLimitsDisabled = await resolveUsageLimitsDisabled();
+
 const options = {
   integrations,
   userPrefs,
   userSmsPrefs,
+  usageCounters,
+  usageLimitsDisabled,
   integrationRoutes: {
     kit: integrations,
     definitions: notificationIntegrationDefinitions({ platform: providers }),

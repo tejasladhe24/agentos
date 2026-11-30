@@ -47,9 +47,18 @@ export const PLATFORM_COLLECTIONS = new Set([
   'inbound_addresses',
   /** Inbound email BYOK webhook connection id → orgId (ticket 106). */
   'inbound_connections',
+  /** Operator plans + per-org plan assignment (ticket 124). */
+  'agentos_plans',
+  'agentos_org_plans',
   RETENTION_POLICIES_COLLECTION,
   ORG_RETENTION_COLLECTION,
 ]);
+
+/** Plan definitions (ticket 124). */
+export const PLANS_COLLECTION = 'agentos_plans';
+
+/** Per-org plan assignment + extension overrides (ticket 124). Doc id = orgId. */
+export const ORG_PLANS_COLLECTION = 'agentos_org_plans';
 
 export function isPlatformCollection(name: string): boolean {
   return PLATFORM_COLLECTIONS.has(name);
