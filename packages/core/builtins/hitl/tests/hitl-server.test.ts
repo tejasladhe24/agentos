@@ -458,6 +458,56 @@ describe('hitl per-user + idempotency (ticket 140)', () => {
     expect(denied.status).toBe(404);
   });
 
+  test('unscoped GET hides user-owned approvals; service principal can read them', async () => {
+    const store = createApprovalsStore(mockDb());
+    const created = await store.create({
+      title: 'Pay Acme',
+      userId: 'u1',
+      orgId: 'o1',
+      source: 'invoice-bot',
+    });
+
+    const denied = await handleHitlRequest(
+      store,
+      new Request(`http://127.0.0.1:6114/approvals/${created.id}`),
+    );
+    expect(denied.status).toBe(404);
+
+    const allowed = await handleHitlRequest(
+      store,
+      new Request(`http://127.0.0.1:6114/approvals/${created.id}`),
+      { isServicePrincipal: () => true },
+    );
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toMatchObject({ id: created.id });
+  });
+
+  test('auth.org_join approvals stay visible to other signed-in users', async () => {
+    const store = createApprovalsStore(mockDb());
+    const created = await store.create({
+      title: 'Join Acme',
+      userId: 'requester',
+      orgId: 'o1',
+      metadata: { kind: 'auth.org_join' },
+    });
+
+    const listed = await handleHitlRequest(
+      store,
+      new Request('http://127.0.0.1:6114/approvals'),
+      {
+        resolveActor: async () => ({
+          userId: 'admin',
+          orgId: 'o1',
+          isSystemAdmin: false,
+        }),
+      },
+    );
+    const body = (await listed.json()) as {
+      approvals: Array<{ id: string }>;
+    };
+    expect(body.approvals.map((a) => a.id)).toEqual([created.id]);
+  });
+
   test('double resolve publishes hitl.resolved once', async () => {
     const store = createApprovalsStore(mockDb());
     const created = await store.create({

@@ -142,9 +142,11 @@ async function isBroadAccess(
  * service principals even when stamped with a different requester userId.
  */
 function isJoinApproval(approval: Approval): boolean {
+  const kind = approval.metadata?.kind;
   return (
     approval.source === 'auth.org_join' ||
-    approval.metadata?.kind === 'org_join'
+    kind === 'auth.org_join' ||
+    kind === 'org_join'
   );
 }
 
