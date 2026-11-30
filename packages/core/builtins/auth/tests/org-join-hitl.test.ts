@@ -83,20 +83,22 @@ describe('fetchApprovalForOrgJoinWatch', () => {
 
   test('uses the service token when present instead of the plain client', async () => {
     const seen: Array<{ url: string; auth: string | null }> = [];
-    globalThis.fetch = mock(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : String(input);
-      seen.push({
-        url,
-        auth: new Headers(init?.headers).get('authorization'),
-      });
-      return Response.json({
-        id: 'a1',
-        title: 'Pay',
-        status: 'approved',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        userId: 'u1',
-      });
-    }) as unknown as typeof fetch;
+    globalThis.fetch = mock(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : String(input);
+        seen.push({
+          url,
+          auth: new Headers(init?.headers).get('authorization'),
+        });
+        return Response.json({
+          id: 'a1',
+          title: 'Pay',
+          status: 'approved',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          userId: 'u1',
+        });
+      },
+    ) as unknown as typeof fetch;
 
     const clientGet = mock(async () => {
       throw new Error('client should not be used when service token is set');
