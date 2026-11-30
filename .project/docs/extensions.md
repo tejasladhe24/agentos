@@ -267,7 +267,9 @@ Python services: `agentos.oauth` / `agentos.webhook` (same contracts).
 Signing secret: `AGENT_OS_GLOBAL_OAUTH_STATE_SECRET` (falls back to
 `AGENT_OS_GLOBAL_PUBLIC_LINK_SECRET`).
 
-## meta.json (Python service)
+## meta.json (service as sole upstream)
+
+Python is the CLI-supervised language today (`language: "python"`). The **service** concept itself is language-agnostic — see [services.md](./services.md).
 
 ```json
 {
@@ -282,9 +284,11 @@ Signing secret: `AGENT_OS_GLOBAL_OAUTH_STATE_SECRET` (falls back to
 }
 ```
 
-## meta.json (Bun API + linked Python service)
+## meta.json (Bun API + linked service)
 
-One extension may declare **both** a Bun `api/` and a Python service (ticket **83**). Keep Bun as the primary gateway face; put the Python link in a sibling `service` block:
+<a id="metajson-bun-api--linked-python-service"></a>
+
+One extension may declare **both** a Bun `api/` and a linked **service** (ticket **83**). Keep Bun as the primary gateway face; put the service link in a sibling `service` block:
 
 ```json
 {
@@ -308,18 +312,18 @@ One extension may declare **both** a Bun `api/` and a Python service (ticket **8
 | Field           | Meaning                                                                                        |
 | --------------- | ---------------------------------------------------------------------------------------------- |
 | `service.root`  | Path to `services/<id>/`, relative to the extension directory                                  |
-| `service.port`  | Python uvicorn port (must differ from `api.port`)                                              |
+| `service.port`  | Service listen port (must differ from `api.port`); Python uses uvicorn today                   |
 | `service.mount` | Gateway prefix under `/api/ext/:id` (default `/_service`); stripped before forwarding upstream |
-| `service.kind`  | `http` (default) or `worker` — same as python-only `api.kind`                                  |
+| `service.kind`  | `http` (default) or `worker` — same as service-only `api.kind`                                 |
 
 Gateway routing:
 
 - `/api/ext/<id>/*` → Bun (`api.port`)
-- `/api/ext/<id>/_service/*` → Python (`service.port`), mount stripped (so `/_service/health` → `/health`)
+- `/api/ext/<id>/_service/*` → service (`service.port`), mount stripped (so `/_service/health` → `/health`)
 
-`agentos dev` / `start` boots both processes; the Python child is named `<id>:service` so log prefixes do not collide with the Bun API.
+`agentos dev` / `start` boots Bun and **Python** service children; the service child is named `<id>:service` so log prefixes do not collide with the Bun API. Non-Python services honor the same port/health contract — see [services.md](./services.md).
 
-Do **not** combine `api.language: "python"` with a top-level `service` — use `api.root` for python-only extensions. Public portals (`public.apiPrefixes`) stay Bun-facing unless a prefix falls under `mount`.
+Do **not** combine `api.language: "python"` with a top-level `service` — use `api.root` for service-only (Python) extensions. Public portals (`public.apiPrefixes`) stay Bun-facing unless a prefix falls under `mount`.
 
 Optional `icon` is a Phosphor icon basename (`"Users"` → `UsersIcon`) for Activity Bar and Extension Manager. Unknown or missing values fall back to `Cube`. Curated names live in `@agentos/core` `resolveExtensionIcon` / `EXTENSION_ICON_MAP`.
 

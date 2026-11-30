@@ -216,8 +216,10 @@ export type ExtensionMeta = {
   activityBarSection?: ActivityBarSection;
   api?: ExtensionMetaApi;
   /**
-   * Optional Python service link alongside a Bun `api` (dual upstream).
-   * Ignored when `api.language === "python"` (use `api.root` instead).
+   * Optional service link alongside a Bun `api` (dual upstream).
+   * Services are language-agnostic HTTP processes under `services/`;
+   * the CLI auto-starts Python today. Ignored when `api.language === "python"`
+   * (use `api.root` instead).
    */
   service?: ExtensionMetaService;
   /** Public (unauthenticated) UI paths and/or API prefixes. */

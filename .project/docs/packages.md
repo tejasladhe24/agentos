@@ -68,24 +68,24 @@ Shared **shadcn + Tailwind** primitives for Shell, builtins, and extension UI.
 
 ## `agentos` (Python)
 
-Separate pip/uv package under [`packages/python`](../../packages/python) (see package [README](../../packages/python/README.md)). Mirrors `/api` domains for `services/<id>/` only — never under `extensions/`.
+Optional pip/uv package under [`packages/python`](../../packages/python) (see package [README](../../packages/python/README.md)). Convenience HTTP clients mirroring `/api` domains for **Python** services under `services/<id>/` — never under `extensions/`. Services in other languages call the same builtin HTTP contracts without this package. See [services.md](./services.md).
 
 ### Domain → import path (TS + Python)
 
-| Domain        | Bun / API routes                  | Python service          |
-| ------------- | --------------------------------- | ----------------------- |
-| auth          | `@agentos/core/api/auth`          | `agentos.auth`          |
-| store         | `@agentos/core/api/store`         | `agentos.store`         |
-| ai            | `@agentos/core/api/ai`            | `agentos.ai`            |
-| hitl          | `@agentos/core/api/hitl`          | `agentos.hitl`          |
-| files         | `@agentos/core/api/files`         | `agentos.files`         |
-| events        | `@agentos/core/api/events`        | `agentos.events`        |
-| audit         | `@agentos/core/api/audit`         | `agentos.audit`         |
-| secrets       | `@agentos/core/api/secrets`       | `agentos.secrets`       |
-| notifications | `@agentos/core/api/notifications` | `agentos.notifications` |
-| oauth         | `@agentos/core/api/oauth`         | `agentos.oauth`         |
-| webhook       | `@agentos/core/api/webhook`       | `agentos.webhook`       |
-| vector-store  | `@agentos/core/api/vector-store`  | `agentos.vector_store`  |
+| Domain        | Bun / API routes                  | Python service (optional SDK) |
+| ------------- | --------------------------------- | ----------------------------- |
+| auth          | `@agentos/core/api/auth`          | `agentos.auth`                |
+| store         | `@agentos/core/api/store`         | `agentos.store`               |
+| ai            | `@agentos/core/api/ai`            | `agentos.ai`                  |
+| hitl          | `@agentos/core/api/hitl`          | `agentos.hitl`                |
+| files         | `@agentos/core/api/files`         | `agentos.files`               |
+| events        | `@agentos/core/api/events`        | `agentos.events`              |
+| audit         | `@agentos/core/api/audit`         | `agentos.audit`               |
+| secrets       | `@agentos/core/api/secrets`       | `agentos.secrets`             |
+| notifications | `@agentos/core/api/notifications` | `agentos.notifications`       |
+| oauth         | `@agentos/core/api/oauth`         | `agentos.oauth`               |
+| webhook       | `@agentos/core/api/webhook`       | `agentos.webhook`             |
+| vector-store  | `@agentos/core/api/vector-store`  | `agentos.vector_store`        |
 
 ## Consumer
 

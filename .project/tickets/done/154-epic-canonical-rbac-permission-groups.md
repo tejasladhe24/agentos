@@ -59,14 +59,14 @@ Permission strings (`files.read`, …) and `requirePermissions` / `auth.can` alr
 
 - Ticket **75** (role admin API) — done
 - Ticket **121** (tenancy presets / operators) — in progress; roles work should land after or alongside its membership model
-- Ticket **123** (per-org SSO) — in progress; role-mapping claims should map to fixed roles + optional group ids, not portfolio roles
+- Ticket **123** (per-org SSO) — done; role-mapping claims map to fixed roles + optional group ids, not portfolio roles
 
 ## Affects (do not block; update assumptions)
 
 - **124** plans/feature toggles — org gates use `org_admin` + groups, not `reviewer`/`sales`
 - **125** usage/billing — system vs org capability checks
 - **126** white-label — org admin settings
-- **88–92** portfolio MVPs — product access via permission groups, not new membership roles
+- **88–92**, **162**–**172** portfolio MVPs — product access via permission groups, not new membership roles
 - **128** role-scoped Activity Bar — evolve toward permission/`<Can>` rather than portfolio role names
 
 ## Out of scope (epic)

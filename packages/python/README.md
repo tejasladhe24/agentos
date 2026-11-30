@@ -1,10 +1,10 @@
 # `agentos` (Python SDK)
 
-Installable SDK for **AgentOS services** under `services/<id>/`. Mirrors `@agentos/core/api/*` domains for FastAPI backends.
+Optional SDK for **Python** AgentOS **services** under `services/<id>/`. Mirrors `@agentos/core/api/*` domains for FastAPI backends. Services are language-agnostic (Rust/Go/… also belong under `services/`); this package is only for Python.
 
 **Repo:** [packages/python](https://github.com/tejasStarboard/agentos/tree/main/packages/python)
 
-**Python code lives in `services/`, not `extensions/`.** Extensions keep UI + agent decls (TypeScript); Python backends are separate processes linked from `meta.json` (`api.language: "python"`). See [ADR 003](../../.project/docs/adr/003-python-services-outside-extensions.md) and [services.md](../../.project/docs/services.md).
+**Services live in `services/`, not `extensions/`.** Extensions keep UI + agent decls (TypeScript) and optional Bun APIs; decoupled backends are separate processes linked from `meta.json`. Python is CLI-supervised via `api.language: "python"` (or dual `meta.service`). See [ADR 003](../../.project/docs/adr/003-python-services-outside-extensions.md) and [services.md](../../.project/docs/services.md).
 
 ## Install
 

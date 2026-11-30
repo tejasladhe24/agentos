@@ -179,9 +179,20 @@ Agents must never promote tickets to `done/` themselves.
 159. Permission API enforcement pass — **done**
 160. User impersonation (`system_admin` any user; `org_admin` same-org members only) — **done**
 161. Chore: Secrets page centered max-width layout (match Approvals)
-162. Ticket reconciliation: promote covered in-progress → done — **done** (121, 123, 154–160 → `done/`)
+162. PMAP MVP (`examples/pmap`) — AI-native partner marketing automation
+163. ModelRouter MVP (`examples/modelrouter`) — multi-provider LLM router
+164. StudioOS MVP (`examples/studioos`) — AI content (image+) generator + CMS
+165. VoiceDesk MVP (`examples/voicedesk`) — custom voice AI agents
+166. LearnOS MVP (`examples/learnos`) — LMS
+167. CrmOS MVP (`examples/crmos`) — CRM
+168. ErpOS MVP (`examples/erpos`) — ERP lite
+169. PeopleOS MVP (`examples/peopleos`) — HRMS
+170. CollabOS MVP (`examples/collabos`) — project management + collaboration
+171. InsightOS MVP (`examples/insightos`) — AI BI / analytics
+172. KnowledgeOS MVP (`examples/knowledgeos`) — KMS
+173. Ticket reconciliation: promote covered in-progress → done — **done** (121, 123, 154–160 → `done/`)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**. `in-progress/` — **150**, **152**, **161**
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**, **162**–**172**. `in-progress/` — **150**, **152**, **161**
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
@@ -193,7 +204,7 @@ Agents must never promote tickets to `done/` themselves.
 
 **Deploy order:** **53 → 54 → 55 → 56 → 57 → 58 → 59 → 62 → 63 → 64** (done through **64**); **60** / **61** / **67**–**69** done; finish files durability via **65** after enabling R2.
 
-**Portfolio platform capabilities:** **71**–**87** done (reconciled in **93**). Product MVPs next: **88 → 89 → 90 → 91 → 92**. Builtin operator UIs: **96 → 97 → 98 → 99**. Source: [`.project/portfolio/portfolio-briefs.md`](../portfolio/portfolio-briefs.md). Do not start build tickets until the user explicitly asks.
+**Portfolio platform capabilities:** **71**–**87** done (reconciled in **93**). Product MVPs next: **88 → 89 → 90 → 91 → 92 → 162** (PMAP). Batch 2 horizontal/enterprise MVPs: **163 → 172 → 167 → 170 → 166 → 171 → 164 → 169 → 165 → 168** (see [portfolio-briefs-batch-2.md](../portfolio/portfolio-briefs-batch-2.md)). Builtin operator UIs: **96 → 97 → 98 → 99**. Source: [`.project/portfolio/portfolio-briefs.md`](../portfolio/portfolio-briefs.md). Do not start build tickets until the user explicitly asks.
 
 **Runtime policy:** Node ≥ 24 for pnpm tooling; `pnpm install` for the monorepo; `bun run` / `bun` for all TS/JS services (never Node as a service runtime).
 

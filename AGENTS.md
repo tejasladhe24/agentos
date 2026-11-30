@@ -14,9 +14,9 @@ This repository is the **AgentOS** experiment. Coding agents must follow project
 
 ## Hard rules
 
-- **pnpm** for workspace install; **Bun** to run all TS/JS; **never Node** for services.
+- **pnpm** for workspace install; **Bun** to run all TS/JS; **never Node** for extension APIs or services.
 - UI → `@agentos/core/client` only. API routes → `@agentos/core/api/*` only.
-- Python backends → `services/<id>/`, not inside `extensions/`.
+- **Services** → `services/<id>/`, not inside `extensions/`. Language-agnostic (Python / Rust / Go / …), decoupled from the AgentOS TS stack — use for independent / high-performance work (inference, media, crawls). Python is CLI-supervised today; see [services.md](.project/docs/services.md).
 - No customer `DATABASE_URL` — use builtin **db-store** / **cache-store**.
 - Auth+RBAC → builtin **auth** (Better Auth) via `@agentos/core/api/auth` only.
 - **UI primitives** → `@agentos/ui` (shadcn + Tailwind). Use `Button`, `Input`, `Checkbox`, `Select`, `DropdownMenu`, etc. by default. Do **not** use native HTML controls (`<button>`, `<input>`, `<select>`, …) unless there is a specific accessibility, semantic, or platform reason.
