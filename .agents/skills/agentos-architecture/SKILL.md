@@ -4,8 +4,9 @@ description: >-
   Understand and apply the AgentOS platform architecture. Use when planning or
   implementing any ticket under .project/tickets, designing extensions/services,
   touching @agentos/core, @agentos/ui, builtins, gateway, Comlink iframes, Bun
-  APIs, or Python services. Also use when the user mentions AgentOS, mountShell,
-  db-store, extensions/, services/, or shadcn/Tailwind UI primitives.
+  APIs, or services (Python / Rust / Go / …). Also use when the user mentions
+  AgentOS, mountShell, db-store, extensions/, services/, or shadcn/Tailwind UI
+  primitives.
 ---
 
 # AgentOS architecture skill
@@ -18,14 +19,14 @@ Before proposing designs or code for this repo, load the canonical docs:
 
 ## Non-negotiable boundaries
 
-| Layer                        | Import / place                            | Forbidden                                            |
-| ---------------------------- | ----------------------------------------- | ---------------------------------------------------- |
-| Extension UI (`ui/*.tsx`)    | `@agentos/core/client`                    | `@agentos/core/api`, direct DB                       |
-| UI primitives (buttons, …)   | `@agentos/ui/components/*` (shadcn)       | Native `<button>`/`<input>`/`<select>` by default    |
-| Extension API (`api/routes`) | `@agentos/core/api/*`, run with **Bun**   | Node runtime, `DATABASE_URL`, `@agentos/core/client` |
-| Python backend               | `services/<id>/` + `agentos.*`            | Python inside `extensions/<id>/`                     |
-| Auth / RBAC                  | builtin `auth` + `@agentos/core/api/auth` | Separate rbac builtin or `/api/rbac`                 |
-| SQL / cache                  | `dbStore` / `cacheStore` → builtins       | Drizzle/Redis in customer code                       |
+| Layer                        | Import / place                                             | Forbidden                                                           |
+| ---------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| Extension UI (`ui/*.tsx`)    | `@agentos/core/client`                                     | `@agentos/core/api`, direct DB                                      |
+| UI primitives (buttons, …)   | `@agentos/ui/components/*` (shadcn)                        | Native `<button>`/`<input>`/`<select>` by default                   |
+| Extension API (`api/routes`) | `@agentos/core/api/*`, run with **Bun**                    | Node runtime, `DATABASE_URL`, `@agentos/core/client`                |
+| Service (any language)       | `services/<id>/` HTTP process; optional Python `agentos.*` | Service code inside `extensions/<id>/`; coupling to `@agentos/core` |
+| Auth / RBAC                  | builtin `auth` + `@agentos/core/api/auth`                  | Separate rbac builtin or `/api/rbac`                                |
+| SQL / cache                  | `dbStore` / `cacheStore` → builtins                        | Drizzle/Redis in customer code                                      |
 
 ## UI design philosophy
 
@@ -37,7 +38,7 @@ Before proposing designs or code for this repo, load the canonical docs:
 ## Vocabulary (prefer exact terms)
 
 - **Extension** — feature unit under `extensions/` or `builtins/`
-- **Service** — Python process under `services/`
+- **Service** — decoupled process under `services/` (Python / Rust / Go / …) for inference, media, crawls, etc.; not required to use AgentOS SDKs
 - **API** — Bun file-based routes under `extensions/<id>/api`
 - **Builtin** — platform extension, not toggleable
 - **Shell / Gateway** — host only; no domain CRUD
