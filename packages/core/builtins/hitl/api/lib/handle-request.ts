@@ -3,6 +3,7 @@ import type {
   ApprovalStatus,
   ApprovalsStore,
 } from './approvals-store';
+import type { HitlSessionActor } from './resolve-session';
 
 /**
  * `orgId` is the signed-in actor's org when it could be resolved. Only
@@ -15,13 +16,15 @@ export type HitlResolvePublisher = (
     decision: 'approved' | 'rejected';
     title: string;
     resolvedAt?: string;
+    userId?: string;
+    orgId?: string;
   },
   orgId?: string,
 ) => Promise<void>;
 
 /** Published when an approval is created so open Approvals pages refresh. */
 export type HitlRequestPublisher = (
-  payload: { approvalId: string; title: string },
+  payload: { approvalId: string; title: string; userId?: string },
   orgId?: string,
 ) => Promise<void>;
 
@@ -32,6 +35,13 @@ export type HitlHandlerOptions = {
   publishRequested?: HitlRequestPublisher;
   /** Resolve the caller's active org from the request (session cookie). */
   resolveOrgId?: (request: Request) => Promise<string | undefined>;
+  /** Resolve the signed-in actor for per-user scoping (ticket 140). */
+  resolveActor?: (request: Request) => Promise<HitlSessionActor | undefined>;
+  /**
+   * When true (service token / platform join watcher), list/resolve are not
+   * filtered to the session user. Preserve auth.org_join and similar flows.
+   */
+  isServicePrincipal?: (request: Request) => boolean | Promise<boolean>;
 };
 
 type HitlDeps = {
@@ -103,6 +113,57 @@ async function orgIdOf(
   }
 }
 
+async function actorOf(
+  options: HitlHandlerOptions,
+  request: Request,
+): Promise<HitlSessionActor | undefined> {
+  try {
+    return (await options.resolveActor?.(request)) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function isBroadAccess(
+  options: HitlHandlerOptions,
+  request: Request,
+  actor: HitlSessionActor | undefined,
+): Promise<boolean> {
+  if (actor?.isSystemAdmin) return true;
+  try {
+    return Boolean(await options.isServicePrincipal?.(request));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Platform join approvals (`auth.org_join`) stay visible to org admins /
+ * service principals even when stamped with a different requester userId.
+ */
+function isJoinApproval(approval: Approval): boolean {
+  return (
+    approval.source === 'auth.org_join' ||
+    approval.metadata?.kind === 'org_join'
+  );
+}
+
+function canAccessApproval(
+  approval: Approval,
+  actor: HitlSessionActor | undefined,
+  broad: boolean,
+): boolean {
+  if (broad) return true;
+  if (!actor) {
+    // No session: allow legacy unscoped rows (tests / service create without actor).
+    return !approval.userId;
+  }
+  if (approval.userId && approval.userId === actor.userId) return true;
+  if (isJoinApproval(approval)) return true;
+  // Legacy rows without userId remain visible to any signed-in viewer.
+  return !approval.userId;
+}
+
 async function emitResolved(
   options: HitlHandlerOptions,
   request: Request,
@@ -118,6 +179,8 @@ async function emitResolved(
         decision: approval.status,
         title: approval.title,
         ...(approval.resolvedAt ? { resolvedAt: approval.resolvedAt } : {}),
+        ...(approval.userId ? { userId: approval.userId } : {}),
+        ...(approval.orgId ? { orgId: approval.orgId } : {}),
       },
       await orgIdOf(options, request),
     );
@@ -135,7 +198,11 @@ async function emitRequested(
   if (!publishRequested) return;
   try {
     await publishRequested(
-      { approvalId: approval.id, title: approval.title },
+      {
+        approvalId: approval.id,
+        title: approval.title,
+        ...(approval.userId ? { userId: approval.userId } : {}),
+      },
       await orgIdOf(options, request),
     );
   } catch (error) {
@@ -149,7 +216,7 @@ async function handleHealth(): Promise<Response> {
 
 async function handleListApprovals(
   deps: HitlDeps,
-  _request: Request,
+  request: Request,
   url: URL,
 ): Promise<Response> {
   const statusParam = url.searchParams.get('status');
@@ -160,7 +227,13 @@ async function handleListApprovals(
       ? (statusParam as ApprovalStatus)
       : undefined;
   try {
-    return json({ approvals: await deps.store.list(status) });
+    const actor = await actorOf(deps.options, request);
+    const broad = await isBroadAccess(deps.options, request, actor);
+    const all = await deps.store.list(status ? { status } : undefined);
+    if (broad) return json({ approvals: all });
+    return json({
+      approvals: all.filter((a) => canAccessApproval(a, actor, false)),
+    });
   } catch (error) {
     return unavailable(error);
   }
@@ -176,6 +249,25 @@ async function handleCreateApproval(
     return json({ error: 'title required' }, { status: 400 });
   }
   try {
+    const actor = await actorOf(deps.options, request);
+    const orgFromSession = await orgIdOf(deps.options, request);
+    const userId =
+      (typeof body?.userId === 'string' && body.userId.trim()) ||
+      actor?.userId ||
+      undefined;
+    const orgId =
+      (typeof body?.orgId === 'string' && body.orgId.trim()) ||
+      orgFromSession ||
+      actor?.orgId ||
+      undefined;
+    const source =
+      typeof body?.source === 'string' ? body.source.trim() : undefined;
+    const idempotencyKey =
+      (typeof body?.idempotencyKey === 'string' &&
+        body.idempotencyKey.trim()) ||
+      request.headers.get('idempotency-key')?.trim() ||
+      undefined;
+
     const approval = await deps.store.create({
       title,
       body: typeof body?.body === 'string' ? body.body : undefined,
@@ -185,6 +277,10 @@ async function handleCreateApproval(
         !Array.isArray(body.metadata)
           ? (body.metadata as Record<string, unknown>)
           : undefined,
+      ...(userId ? { userId } : {}),
+      ...(orgId ? { orgId } : {}),
+      ...(source ? { source } : {}),
+      ...(idempotencyKey ? { idempotencyKey } : {}),
     });
     await emitRequested(deps.options, request, approval);
     return json(approval, { status: 201 });
@@ -195,11 +291,17 @@ async function handleCreateApproval(
 
 async function handleGetApproval(
   deps: HitlDeps,
+  request: Request,
   approvalId: string,
 ): Promise<Response> {
   try {
     const approval = await deps.store.get(approvalId);
     if (!approval) return json({ error: 'not found' }, { status: 404 });
+    const actor = await actorOf(deps.options, request);
+    const broad = await isBroadAccess(deps.options, request, actor);
+    if (!canAccessApproval(approval, actor, broad)) {
+      return json({ error: 'not found' }, { status: 404 });
+    }
     return json(approval);
   } catch (error) {
     return unavailable(error);
@@ -222,6 +324,11 @@ async function handleResolveApproval(
   try {
     const existing = await deps.store.get(resolveId);
     if (!existing) {
+      return json({ error: 'not found' }, { status: 404 });
+    }
+    const actor = await actorOf(deps.options, request);
+    const broad = await isBroadAccess(deps.options, request, actor);
+    if (!canAccessApproval(existing, actor, broad)) {
       return json({ error: 'not found' }, { status: 404 });
     }
     if (existing.status !== 'pending') {
@@ -283,7 +390,7 @@ export async function handleHitlRequest(
 
   const approvalId = parseApprovalPath(path);
   if (method === 'GET' && approvalId) {
-    return handleGetApproval(deps, approvalId);
+    return handleGetApproval(deps, request, approvalId);
   }
 
   return json({ error: 'not found' }, { status: 404 });

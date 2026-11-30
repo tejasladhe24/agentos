@@ -20,17 +20,24 @@ function mockDb(
       backing.set(approval.id, approval);
       return approval;
     },
-    async query(status?: ApprovalStatus) {
+    async query(filter?: { status?: ApprovalStatus; userId?: string }) {
       if (fail) throw new Error('connection refused');
-      const all = [...backing.values()].sort((a, b) =>
+      let all = [...backing.values()].sort((a, b) =>
         b.createdAt.localeCompare(a.createdAt),
       );
-      if (!status) return all;
-      return all.filter((a) => a.status === status);
+      if (filter?.status) all = all.filter((a) => a.status === filter.status);
+      if (filter?.userId) all = all.filter((a) => a.userId === filter.userId);
+      return all;
     },
     async get(id) {
       if (fail) throw new Error('connection refused');
       return backing.get(id);
+    },
+    async findByIdempotencyKey(orgId, idempotencyKey) {
+      if (fail) throw new Error('connection refused');
+      return [...backing.values()].find(
+        (a) => a.orgId === orgId && a.idempotencyKey === idempotencyKey,
+      );
     },
     async update(approval) {
       if (fail) throw new Error('connection refused');
@@ -389,5 +396,106 @@ describe('resolveSessionOrgId', () => {
       fetchImpl,
     );
     expect(target).toBe('http://gw/api/ext/auth/session');
+  });
+});
+
+describe('hitl per-user + idempotency (ticket 140)', () => {
+  test('same orgId + idempotencyKey returns existing approval', async () => {
+    const store = createApprovalsStore(mockDb());
+    const first = await store.create({
+      title: 'Pay',
+      userId: 'u1',
+      orgId: 'org-a',
+      idempotencyKey: 'run:step-1',
+    });
+    const second = await store.create({
+      title: 'Pay again',
+      userId: 'u1',
+      orgId: 'org-a',
+      idempotencyKey: 'run:step-1',
+    });
+    expect(second.id).toBe(first.id);
+    expect(second.title).toBe('Pay');
+  });
+
+  test('list/resolve scoped to session user', async () => {
+    const store = createApprovalsStore(mockDb());
+    await store.create({ title: 'Mine', userId: 'alice', orgId: 'o1' });
+    await store.create({ title: 'Theirs', userId: 'bob', orgId: 'o1' });
+
+    const listed = await handleHitlRequest(
+      store,
+      new Request('http://127.0.0.1:6114/approvals'),
+      {
+        resolveActor: async () => ({
+          userId: 'alice',
+          orgId: 'o1',
+          isSystemAdmin: false,
+        }),
+      },
+    );
+    const body = (await listed.json()) as {
+      approvals: Array<{ title: string }>;
+    };
+    expect(body.approvals.map((a) => a.title)).toEqual(['Mine']);
+
+    const bobApproval = (await store.list()).find((a) => a.userId === 'bob')!;
+    const denied = await handleHitlRequest(
+      store,
+      new Request(`http://127.0.0.1:6114/approvals/${bobApproval.id}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decision: 'approved' }),
+      }),
+      {
+        resolveActor: async () => ({
+          userId: 'alice',
+          orgId: 'o1',
+          isSystemAdmin: false,
+        }),
+      },
+    );
+    expect(denied.status).toBe(404);
+  });
+
+  test('double resolve publishes hitl.resolved once', async () => {
+    const store = createApprovalsStore(mockDb());
+    const created = await store.create({
+      title: 'Once',
+      userId: 'u1',
+      orgId: 'o1',
+    });
+    const published: unknown[] = [];
+    const opts = {
+      resolveActor: async () => ({
+        userId: 'u1',
+        orgId: 'o1',
+        isSystemAdmin: false,
+      }),
+      publishResolved: async (payload: unknown) => {
+        published.push(payload);
+      },
+    };
+    const first = await handleHitlRequest(
+      store,
+      new Request(`http://127.0.0.1:6114/approvals/${created.id}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decision: 'approved' }),
+      }),
+      opts,
+    );
+    expect(first.status).toBe(200);
+    const second = await handleHitlRequest(
+      store,
+      new Request(`http://127.0.0.1:6114/approvals/${created.id}/resolve`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ decision: 'rejected' }),
+      }),
+      opts,
+    );
+    expect(second.status).toBe(409);
+    expect(published).toHaveLength(1);
   });
 });

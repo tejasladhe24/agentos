@@ -19,5 +19,6 @@
 | [cookbook/](./cookbook/)                                         | Step-by-step how-tos                                     |
 | [cookbook/create-client-app.md](./cookbook/create-client-app.md) | `agentos create` from `templates/`                       |
 | [cookbook/per-org-sso.md](./cookbook/per-org-sso.md)             | Per-org OIDC/SAML SSO (Okta, Entra, Google, …)           |
+| [cookbook/durable-functions.md](./cookbook/durable-functions.md) | Event-triggered durable functions + HITL waits           |
 
 Tickets live in [../tickets/](../tickets/) (`todo` → `in-progress` → `done`).

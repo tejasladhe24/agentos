@@ -8,10 +8,83 @@ from typing import Any
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from agentos import auth, create_app, hitl, store
+from agentos import auth, create_app, functions, hitl, store
 
 app = create_app()
 app.title = "Invoice Bot"
+
+
+@functions.define_function(
+    id="pay-invoice-py",
+    on="invoice.approved-for-payment.py",
+)
+async def pay_invoice_py(*, event: functions.FunctionEvent, step: functions.StepTools, **_: object) -> dict:
+    """Python twin of the Bun `pay-invoice` durable function (ticket 140).
+
+    Listens on a distinct topic so a single smoke trigger does not create
+    two HITL approvals. Publish `invoice.approved-for-payment.py` to exercise
+    this path; the Bun function owns `invoice.approved-for-payment`.
+    """
+    data = event.data if isinstance(event.data, dict) else {}
+    vendor = str(data.get("vendor") or "unknown vendor")
+    amount = data.get("amount")
+    currency = str(data.get("currency") or "USD")
+
+    async def request_approval(ctx: functions.StepRunContext):
+        metadata: dict[str, Any] = {
+            "vendor": vendor,
+            "amount": amount,
+            "currency": currency,
+            "invoiceId": data.get("invoiceId"),
+        }
+        if event.org_id:
+            metadata["tenantOrgId"] = event.org_id
+        return await hitl.create_approval(
+            {
+                "title": f"Pay {vendor}",
+                "body": f"Approve payout of {currency} {amount}",
+                "source": "invoice-bot-py",
+                "userId": event.user_id,
+                # hitl_approvals is a platform collection — orgId must be __platform__.
+                "orgId": "__platform__",
+                "idempotencyKey": ctx.idempotency_key,
+                "metadata": metadata,
+            },
+        )
+
+    approval = await step.run("request-approval", request_approval)
+    approval_id = (
+        approval.id
+        if hasattr(approval, "id")
+        else (approval.get("id") if isinstance(approval, dict) else None)
+    )
+    if not approval_id:
+        return {"paid": False, "reason": "missing_approval_id"}
+    decision = await step.wait_for_event(
+        "await-decision",
+        event="hitl.resolved",
+        match="data.approvalId",
+        value=approval_id,
+        timeout="7d",
+    )
+    decision_data = decision if isinstance(decision, dict) else None
+    if not decision_data or decision_data.get("decision") != "approved":
+        reason = (decision_data or {}).get("decision") if decision_data else "timeout"
+        return {"paid": False, "reason": reason}
+
+    async def pay(ctx: functions.StepRunContext):
+        return {
+            "paid": True,
+            "vendor": vendor,
+            "amount": amount,
+            "currency": currency,
+            "idempotencyKey": ctx.idempotency_key,
+        }
+
+    return await step.run("pay", pay)
+
+
+functions.serve_functions(app, [pay_invoice_py], mount_prefix="/_functions")
 
 INVOICES = "invoices"
 

@@ -18,6 +18,8 @@ export type OutboxStore = {
     limit: number;
     workerId: string;
     leaseMs: number;
+    /** When set, only lease messages whose topic is in this list (ticket 140). */
+    topics?: string[];
   }) => Promise<OutboxRecord[]>;
   ack: (id: string) => Promise<OutboxRecord | undefined>;
   nack: (
@@ -59,13 +61,15 @@ export function createOutboxStore(
       return db.insertOutbox(record);
     },
 
-    async claim({ limit, workerId, leaseMs }) {
+    async claim({ limit, workerId, leaseMs, topics }) {
       const now = clock();
       const nowIso = now.toISOString();
+      const topicSet = topics && topics.length > 0 ? new Set(topics) : null;
       const pending = await db.listOutbox('pending');
       const leased = await db.listOutbox('leased');
       const candidates = [...pending, ...leased]
         .filter((r) => isClaimable(r, nowIso))
+        .filter((r) => (topicSet ? topicSet.has(r.topic) : true))
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         .slice(0, Math.max(0, limit));
 

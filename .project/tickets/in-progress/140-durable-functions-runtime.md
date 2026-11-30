@@ -1,6 +1,6 @@
 # 140 — Durable functions runtime (approval-gated, event-driven) on db-store
 
-**Status:** todo
+**Status:** in-progress
 
 ## Goal
 
@@ -86,17 +86,17 @@ Source: design discussion on ticket **136** (approvals); builds on the `events` 
 
 ## Done when
 
-- [ ] `defineFunction` / `serveFunctions` (TS) and Python equivalent with `step.run`, `step.waitForEvent`, `step.sleep`, `step.sendEvent`
-- [ ] Functions declared at build time appear in the registry; invalid or duplicate declarations fail the build
-- [ ] `functions` builtin persists runs, steps, and waits in db-store; retries, backoff, dead-letter, concurrency, cancel
-- [ ] `events` supports topic-filtered consumption used by the scheduler
-- [ ] Scheduler-to-extension calls are HMAC-signed; unsigned or replayed calls are rejected
-- [ ] Approval-gated function suspends in `waiting`, resumes on `hitl.resolved`, and handles reject and timeout paths
-- [ ] Approvals are per-user (list and resolve scoped to the current user); `source` and `idempotencyKey` supported
-- [ ] Idempotency: duplicate events, replayed steps, stale-epoch writers, and double-resolve each have a passing test
-- [ ] Disabled extension pauses runs and re-enabling resumes them
-- [ ] invoice-bot example (TS + Python) and docs updated
-- [ ] `bun run ci`
+- [x] `defineFunction` / `serveFunctions` (TS) and Python equivalent with `step.run`, `step.waitForEvent`, `step.sleep`, `step.sendEvent`
+- [x] Functions declared at build time appear in the registry; invalid or duplicate declarations fail the build
+- [x] `functions` builtin persists runs, steps, and waits in db-store; retries, backoff, dead-letter, concurrency, cancel
+- [x] `events` supports topic-filtered consumption used by the scheduler
+- [x] Scheduler-to-extension calls are HMAC-signed; unsigned or replayed calls are rejected
+- [x] Approval-gated function suspends in `waiting`, resumes on `hitl.resolved`, and handles reject and timeout paths
+- [x] Approvals are per-user (list and resolve scoped to the current user); `source` and `idempotencyKey` supported
+- [x] Idempotency: duplicate events, replayed steps, stale-epoch writers, and double-resolve each have a passing test
+- [x] Disabled extension pauses runs and re-enabling resumes them
+- [x] invoice-bot example (TS + Python) and docs updated
+- [x] `bun run ci`
 
 ## Verify
 

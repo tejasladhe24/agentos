@@ -18,7 +18,12 @@ Browser:  Shell (mountShell) + extension UI iframes
                                               │
                                               └─ clients → builtins (optional for services)
                                                    auth | db-store | cache-store | ai | …
+                                                   events | hitl | functions | …
 ```
+
+### Durable functions
+
+Extensions declare event-triggered functions (`functions/*.ts` or `meta.json` `functions[]`). The **`functions`** builtin claims the events outbox (topic-filtered), persists runs/steps/waits in db-store, and HMAC-invokes `POST /_functions/:id` on the extension (loopback). Handlers replay with memoized `step.run` / `step.waitForEvent` (HITL → `hitl.resolved`). See [cookbook/durable-functions.md](./cookbook/durable-functions.md).
 
 ## Comlink sandbox
 

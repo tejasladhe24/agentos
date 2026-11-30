@@ -22,7 +22,8 @@ Framework package. Parent exports:
 | `@agentos/core/api/oauth`         | API routes          | Provider-agnostic OAuth state, authorize URL, code exchange, vault tokens        |
 | `@agentos/core/api/webhook`       | API routes          | Inbound HMAC verify, timestamp skew, idempotency                                 |
 | `@agentos/core/api/ai`            | API routes          | AI client (`generateText` + optional JSON Schema / files)                        |
-| `@agentos/core/api/hitl` …        | API routes          | Other builtin clients                                                            |
+| `@agentos/core/api/hitl`          | API routes          | Approvals client (`createApproval` / list / resolve; per-user + idempotency)     |
+| `@agentos/core/api/functions`     | API routes          | Durable functions SDK (`defineFunction` / `serveFunctions` / HMAC invoke)        |
 | `@agentos/core/gateway`           | Hosts / CLI         | Portable fetch handlers (`/_public`, `/api/ext`, agent, HTML)                    |
 | `@agentos/core/gateway/*`         | Framework           | Deep gateway modules                                                             |
 | `@agentos/core/vite`              | `vite.config.ts`    | Scanner, virtual modules, Connect adapter over gateway                           |
@@ -78,6 +79,7 @@ Optional pip/uv package under [`packages/python`](../../packages/python) (see pa
 | store         | `@agentos/core/api/store`         | `agentos.store`               |
 | ai            | `@agentos/core/api/ai`            | `agentos.ai`                  |
 | hitl          | `@agentos/core/api/hitl`          | `agentos.hitl`                |
+| functions     | `@agentos/core/api/functions`     | `agentos.functions`           |
 | files         | `@agentos/core/api/files`         | `agentos.files`               |
 | events        | `@agentos/core/api/events`        | `agentos.events`              |
 | audit         | `@agentos/core/api/audit`         | `agentos.audit`               |

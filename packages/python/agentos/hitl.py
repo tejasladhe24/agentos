@@ -22,6 +22,10 @@ class Approval(BaseModel):
     title: str
     body: str | None = None
     metadata: dict[str, Any] | None = None
+    userId: str | None = None
+    orgId: str | None = None
+    source: str | None = None
+    idempotencyKey: str | None = None
     status: ApprovalStatus
     createdAt: str
     resolvedAt: str | None = None
@@ -31,6 +35,10 @@ class CreateApprovalInput(BaseModel):
     title: str
     body: str | None = None
     metadata: dict[str, Any] | None = None
+    userId: str | None = None
+    orgId: str | None = None
+    source: str | None = None
+    idempotencyKey: str | None = None
 
 
 class ListApprovalsResult(BaseModel):

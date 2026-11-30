@@ -43,13 +43,20 @@ describe('discoverBunApis', () => {
 });
 
 describe('discoverPythonServices', () => {
-  test('finds invoice-bot in example app as http', () => {
+  test('finds invoice-bot dual Python service beside Bun API', () => {
     const services = discoverPythonServices(exampleExtensions);
     const invoice = services.find((s) => s.id === 'invoice-bot');
     expect(invoice).toBeDefined();
-    expect(invoice!.port).toBe(6102);
+    expect(invoice!.port).toBe(6202);
     expect(invoice!.resolvedRoot).toContain('invoice-bot');
     expect(invoice!.kind).toBe('http');
+    expect(invoice!.dual).toBe(true);
+    expect(invoice!.mount).toBe('/_service');
+
+    const bun = discoverBunApis(exampleExtensions).find(
+      (a) => a.id === 'invoice-bot',
+    );
+    expect(bun?.port).toBe(6102);
   });
 
   test('returns empty for missing dir', () => {

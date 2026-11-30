@@ -24,7 +24,11 @@ extensions/<id>/
     routes/
       tools/
         search_contacts/index.ts
+  functions/       # optional — durable functions (ticket 140)
+    pay-invoice.ts # default export defineFunction({ id, on }, handler)
 ```
+
+Durable functions: declare `functions/*.ts` (Bun) and/or `meta.json` `functions[]` (Python). Mount with `serveFunctions` / `agentos.functions.serve_functions` on `POST /_functions/:id` (HMAC). See [cookbook/durable-functions.md](./cookbook/durable-functions.md).
 
 ## Right sidebar vs right sheet
 

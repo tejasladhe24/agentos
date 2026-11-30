@@ -249,6 +249,17 @@ describe('builtin db-store server', () => {
     expect(query.status).toBe(200);
     const body = (await query.json()) as { items: Array<{ id: string }> };
     expect(body.items.some((i) => i.id === 'extension-enable')).toBe(true);
+
+    // Durable functions peer collections (ticket 140).
+    const fnQuery = await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/collections/function_runs/query', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ limit: 1 }),
+      }),
+    );
+    expect(fnQuery.status).toBe(200);
   });
 
   test('duplicate insert → 409; missing update → 404; bad where → 400', async () => {
