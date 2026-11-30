@@ -1,6 +1,6 @@
 # 121 — Tenancy: operators, org admins, and domain join requests
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

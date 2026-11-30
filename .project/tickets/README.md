@@ -138,9 +138,9 @@ Agents must never promote tickets to `done/` themselves.
 118. (Later) Per-org OAuth app credentials
 119. Files: streaming uploads and a higher upload cap
 120. Files: UploadThing listing from the index + SDK cleanup
-121. Tenancy: operators, org admins, `orgs` single|multi, domain join requests
+121. Tenancy: operators, org admins, `orgs` single|multi, domain join requests — **done**
 122. Ticket reconciliation: promote covered in-progress → done — **done** (94–114 → `done/`)
-123. Per-org SSO connections
+123. Per-org SSO connections — **done**
 124. Per-org plans and feature toggles
 125. Usage metering, limits, and billing hooks for platform keys
 126. (Later) Per-org white-label
@@ -171,24 +171,25 @@ Agents must never promote tickets to `done/` themselves.
 151. Ticket reconciliation: promote covered in-progress → done — **done** (136–139, 141–149 → `done/`)
 152. Wait for backend readiness on boot
 153. Platform versioning and release rules (v0.1 baseline)
-154. **Epic:** Canonical RBAC, permission groups, and impersonation
-155. Fixed system/org roles (`system_admin`, `org_admin`, `org_member`)
-156. Extension permission catalogs (`meta.json` resource + actions)
-157. Per-org permission groups (assign catalog rules to users)
-158. Permission policy editor + `<Can>` UI boundary
-159. Permission API enforcement pass
-160. User impersonation (`system_admin` any user; `org_admin` same-org members only)
+154. **Epic:** Canonical RBAC, permission groups, and impersonation — **done** (reconciled in **173**)
+155. Fixed system/org roles (`system_admin`, `org_admin`, `org_member`) — **done**
+156. Extension permission catalogs (`meta.json` resource + actions) — **done**
+157. Per-org permission groups (assign catalog rules to users) — **done**
+158. Permission policy editor + `<Can>` UI boundary — **done**
+159. Permission API enforcement pass — **done**
+160. User impersonation (`system_admin` any user; `org_admin` same-org members only) — **done**
 161. Chore: Secrets page centered max-width layout (match Approvals)
+162. Ticket reconciliation: promote covered in-progress → done — **done** (121, 123, 154–160 → `done/`)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**–**160**. `in-progress/` — **121**, **123**, **150**, **152**, **161**
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**. `in-progress/` — **150**, **152**, **161**
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
 **BYOK + storage mounts:** **103**–**114** done (reconciled in **122**). Later: **115**–**118**. Follow-ups: **119** (streaming uploads), **120** (UploadThing index listing).
 
-**Delivery types / tenancy:** **121** first (saas model + `orgs` single|multi + domain join requests), then **123** (per-org SSO) and **124** (plans) → **125** (usage limits). **126** later. Product MVPs **88**–**92** declare tenancy and prefer **121**.
+**Delivery types / tenancy:** **121** / **123** done (reconciled in **173**). Next: **124** (plans) → **125** (usage limits). **126** later. Product MVPs **88**–**92** declare tenancy and prefer **121**.
 
-**Canonical RBAC (epic 154):** **155** → **156** → **157** → **158** / **159** → **160**. Roles: `system_admin`, `org_admin`, `org_member`. Prefer before portfolio MVPs lean on `reviewer`/`sales` membership roles. **124**–**126** should assume fixed roles + permission groups (not portfolio roles).
+**Canonical RBAC (epic 154):** **155** → **156** → **157** → **158** / **159** → **160** — **done** (reconciled in **173**). Roles: `system_admin`, `org_admin`, `org_member`. **124**–**126** should assume fixed roles + permission groups (not portfolio roles).
 
 **Deploy order:** **53 → 54 → 55 → 56 → 57 → 58 → 59 → 62 → 63 → 64** (done through **64**); **60** / **61** / **67**–**69** done; finish files durability via **65** after enabling R2.
 

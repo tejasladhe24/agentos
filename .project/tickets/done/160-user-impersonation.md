@@ -1,6 +1,6 @@
 # 160 — User impersonation (system admin + org admin)
 
-**Status:** in-progress  
+**Status:** done  
 **Epic:** [154](./154-epic-canonical-rbac-permission-groups.md)
 
 ## Goal
