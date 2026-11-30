@@ -3,11 +3,14 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import {
+  findVerifiedOrgSsoDomain,
+  getOrgSsoConnectionByProviderId,
   setOrgSsoRequired,
   upsertOrgSsoConnection,
   upsertOrgSsoDomain,
   verifyOrgSsoDomain,
 } from '@agentos/core/builtins/auth/api/lib/sso-org-store';
+import { createOrganization } from '@agentos/core/builtins/auth/api/lib/org-store';
 import {
   createTestDatabase,
   type TestDatabase,
@@ -227,6 +230,81 @@ describe('auth SSO (Better Auth plugin)', () => {
     };
     expect(sessionBody.user.email).toBe('sso-callback@example.com');
     expect(sessionBody.roles).toContain('org_member');
+  });
+
+  test('two orgs on different domains: OIDC vs SAML routing', async () => {
+    const demo = await ctx.db.client.query<{ id: string }>(
+      `SELECT id FROM organizations WHERE name = $1 LIMIT 1`,
+      ['Demo Organization'],
+    );
+    const orgAId = demo.rows[0]!.id;
+
+    const admin = await ctx.db.client.query<{ id: string }>(
+      `SELECT id FROM "user" WHERE email = $1 LIMIT 1`,
+      ['admin@example.com'],
+    );
+    const orgB = await createOrganization(ctx.db, {
+      name: 'Globex',
+      creatorUserId: admin.rows[0]!.id,
+      role: 'org_admin',
+    });
+
+    await upsertOrgSsoConnection(ctx.db, {
+      providerId: 'mock-saml',
+      orgId: orgB.id,
+      name: 'Globex SAML',
+      providerType: 'saml',
+      issuer: null,
+      clientId: null,
+      discoveryEndpoint: null,
+      samlMetadataUrl: 'https://idp-saml.test/metadata',
+      secretKey: null,
+      defaultRole: 'org_member',
+      roleMappingJson: JSON.stringify({
+        permissionGroupIds: ['pg_globex_enablement'],
+      }),
+      enabled: true,
+    });
+    const globexDomain = await upsertOrgSsoDomain(ctx.db, {
+      orgId: orgB.id,
+      domain: 'globex.com',
+      providerId: 'mock-saml',
+    });
+    await verifyOrgSsoDomain(
+      ctx.db,
+      orgB.id,
+      globexDomain.domain,
+      globexDomain.verificationToken,
+    );
+
+    const acme = await findVerifiedOrgSsoDomain(ctx.db, 'acme.com');
+    expect(acme?.orgId).toBe(orgAId);
+    expect(acme?.providerId).toBe('mock-oidc');
+    const acmeConn = await getOrgSsoConnectionByProviderId(ctx.db, 'mock-oidc');
+    expect(acmeConn?.providerType).toBe('oidc');
+
+    const globex = await findVerifiedOrgSsoDomain(ctx.db, 'globex.com');
+    expect(globex?.orgId).toBe(orgB.id);
+    expect(globex?.providerId).toBe('mock-saml');
+    const samlConn = await getOrgSsoConnectionByProviderId(ctx.db, 'mock-saml');
+    expect(samlConn?.providerType).toBe('saml');
+    expect(samlConn?.samlMetadataUrl).toBe('https://idp-saml.test/metadata');
+    expect(samlConn?.roleMappingJson).toContain('pg_globex_enablement');
+
+    const acmeStart = await handleAuthRequest(
+      ctx,
+      new Request('http://127.0.0.1:6110/sign-in/sso', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          callbackURL: 'http://localhost:5173/',
+          email: 'alice@acme.com',
+        }),
+      }),
+    );
+    expect(acmeStart.status).toBe(200);
+    const acmeBody = (await acmeStart.json()) as { url?: string };
+    expect(acmeBody.url).toContain('/authorize');
   });
 
   test('email/password still works alongside SSO', async () => {

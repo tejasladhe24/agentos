@@ -1,6 +1,6 @@
 # 155 — Fixed system and org roles
 
-**Status:** in-progress  
+**Status:** done  
 **Epic:** [154](./154-epic-canonical-rbac-permission-groups.md)
 
 ## Goal

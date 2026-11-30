@@ -1,6 +1,6 @@
 # 123 — Per-org SSO connections
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 
@@ -22,13 +22,13 @@ Let each org sign in through **its own identity provider** (Okta, Entra ID, Goog
 
 ## Done when
 
-- [ ] Org-scoped OIDC + SAML connections with secrets in the vault
-- [ ] Domain verification + routing at sign-in
-- [ ] JIT membership + role mapping; "SSO required" enforcement
-- [ ] Settings section gated by tenancy delegation
-- [ ] Tests with mocked IdPs for two orgs on different domains
-- [ ] Docs: per-org SSO setup (Okta, Entra, Google Workspace)
-- [ ] `bun run ci` green
+- [x] Org-scoped OIDC + SAML connections with secrets in the vault
+- [x] Domain verification + routing at sign-in
+- [x] JIT membership + role mapping; "SSO required" enforcement
+- [x] Settings section gated by tenancy delegation
+- [x] Tests with mocked IdPs for two orgs on different domains
+- [x] Docs: per-org SSO setup (Okta, Entra, Google Workspace)
+- [x] `bun run ci` green
 
 ## Verify
 

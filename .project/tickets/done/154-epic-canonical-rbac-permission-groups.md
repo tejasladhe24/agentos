@@ -1,6 +1,6 @@
 # 154 — Epic: Canonical RBAC, permission groups, and impersonation
 
-**Status:** todo  
+**Status:** done  
 **Type:** epic
 
 ## Goal
@@ -59,7 +59,7 @@ Permission strings (`files.read`, …) and `requirePermissions` / `auth.can` alr
 
 - Ticket **75** (role admin API) — done
 - Ticket **121** (tenancy presets / operators) — in progress; roles work should land after or alongside its membership model
-- Ticket **123** (per-org SSO) — in progress; role-mapping claims should map to fixed roles + optional group ids, not portfolio roles
+- Ticket **123** (per-org SSO) — done; role-mapping claims map to fixed roles + optional group ids, not portfolio roles
 
 ## Affects (do not block; update assumptions)
 
@@ -77,13 +77,13 @@ Permission strings (`files.read`, …) and `requirePermissions` / `auth.can` alr
 
 ## Done when (epic)
 
-- [ ] All child tickets **155–160** complete
-- [ ] Only fixed roles remain for membership / system identity
-- [ ] At least builtins (`files`, `auth`, `audit`, `secrets`, `notifications`/`email`, `ai`) declare catalogs
-- [ ] Org admins can create a group from catalog actions and assign it to an `org_member`
-- [ ] Denied API → 403; denied UI → hidden via `<Can>`
-- [ ] `system_admin` can impersonate any org admin/member; `org_admin` can impersonate same-org `org_member`s only; audited
-- [ ] Docs + concepts updated; `bun run ci` green on each child
+- [x] All child tickets **155–160** complete
+- [x] Only fixed roles remain for membership / system identity
+- [x] At least builtins (`files`, `auth`, `audit`, `secrets`, `notifications`/`email`, `ai`) declare catalogs
+- [x] Org admins can create a group from catalog actions and assign it to an `org_member`
+- [x] Denied API → 403; denied UI → hidden via `<Can>`
+- [x] `system_admin` can impersonate any org admin/member; `org_admin` can impersonate same-org `org_member`s only; audited
+- [x] Docs + concepts updated; `bun run ci` green on each child
 
 ## Verify
 
