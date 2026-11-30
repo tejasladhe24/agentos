@@ -2,6 +2,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { enrichExtension } from './enrich-registry';
+import {
+  assertUniqueFunctionIds,
+  scanExtensionFunctions,
+} from './scan-functions';
 import type {
   AgentFileName,
   ApiLanguage,
@@ -9,6 +13,7 @@ import type {
   ExtensionMeta,
   ExtensionMetaApi,
   ExtensionMetaEvents,
+  ExtensionMetaFunction,
   ExtensionMetaPermissionAction,
   ExtensionMetaPermissions,
   ExtensionMetaPublic,
@@ -475,6 +480,42 @@ function parseMetaPermissions(
   return { resource, label, actions };
 }
 
+function parseMetaFunctions(raw: unknown): ExtensionMetaFunction[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: ExtensionMetaFunction[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.id !== 'string' || !obj.id.trim()) continue;
+    const on =
+      typeof obj.on === 'string'
+        ? obj.on
+        : Array.isArray(obj.on)
+          ? obj.on.filter((t): t is string => typeof t === 'string')
+          : undefined;
+    if (!on || (Array.isArray(on) && on.length === 0)) continue;
+    const entry: ExtensionMetaFunction = { id: obj.id.trim(), on };
+    if (typeof obj.concurrency === 'number') {
+      entry.concurrency = obj.concurrency;
+    }
+    if (typeof obj.idempotencyKey === 'string') {
+      entry.idempotencyKey = obj.idempotencyKey;
+    }
+    if (
+      obj.match &&
+      typeof obj.match === 'object' &&
+      !Array.isArray(obj.match)
+    ) {
+      const m = obj.match as Record<string, unknown>;
+      if (typeof m.path === 'string') {
+        entry.match = { path: m.path, value: m.value };
+      }
+    }
+    out.push(entry);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 function readMeta(
   metaPath: string,
   extensionId: string,
@@ -514,6 +555,8 @@ function readMeta(
     if (dependsOn) meta.dependsOn = dependsOn;
     const permissions = parseMetaPermissions(obj.permissions, metaPath);
     if (permissions) meta.permissions = permissions;
+    const functions = parseMetaFunctions(obj.functions);
+    if (functions) meta.functions = functions;
     return meta;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -555,6 +598,8 @@ function scanOneExtension(
   const apiRoutesDir = join(rootDir, routesDirName);
   const hasApiRoutes = isDirectory(apiRoutesDir);
 
+  const functions = scanExtensionFunctions(rootDir, meta.functions, id);
+
   const extension: RawScannedExtension = {
     id,
     kind,
@@ -563,6 +608,7 @@ function scanOneExtension(
     meta,
     ui,
     agent,
+    functions,
   };
 
   if (hasMeta) extension.metaPath = metaPath;
@@ -630,6 +676,8 @@ export function scanExtensions(options: ScanExtensionsOptions): RegistryModel {
       if (a.kind !== b.kind) return a.kind === 'builtin' ? -1 : 1;
       return a.id.localeCompare(b.id);
     });
+
+  assertUniqueFunctionIds(extensions);
 
   return {
     extensions,

@@ -5,15 +5,17 @@
  */
 
 import {
+  EVENTS_SERVICE_TOKEN_ENV,
   eventsServiceHeaders,
   publish,
   subscribeUrl,
 } from '@agentos/core/api/events';
-import type { EnvMap } from '@agentos/core/api/http';
+import { jsonFetch, type EnvMap } from '@agentos/core/api/http';
 import {
   createApproval,
   getApproval,
   listApprovals,
+  resolveHitlApiBase,
   type Approval,
   type CreateApprovalInput,
 } from '@agentos/core/api/hitl';
@@ -239,6 +241,27 @@ export async function applyOrgJoinApproval(
 }
 
 /**
+ * Load an approval for the org-join watcher. Prefer the shared service token so
+ * user-scoped approvals (invoice payout, etc.) are readable; `applyOrgJoinApproval`
+ * ignores anything that is not `auth.org_join`.
+ */
+export async function fetchApprovalForOrgJoinWatch(
+  approvalId: string,
+  env: EnvMap,
+  client: OrgJoinHitlClient = DEFAULT_HITL,
+): Promise<Approval> {
+  if (env[EVENTS_SERVICE_TOKEN_ENV]?.trim()) {
+    const base = resolveHitlApiBase(env);
+    return jsonFetch<Approval>(
+      `${base}/approvals/${encodeURIComponent(approvalId)}`,
+      { method: 'GET', headers: eventsServiceHeaders(env) },
+      'hitl getApproval',
+    );
+  }
+  return client.getApproval(approvalId, env);
+}
+
+/**
  * Service SSE watcher: on `hitl.resolved`, fetch approval and apply join.
  * Returns an abort handle (same pattern as integrations watch).
  */
@@ -284,7 +307,11 @@ export function watchOrgJoinApprovals(
                   if (msg.topic !== 'hitl.resolved') continue;
                   const approvalId = msg.payload?.approvalId;
                   if (typeof approvalId !== 'string' || !approvalId) continue;
-                  const approval = await client.getApproval(approvalId);
+                  const approval = await fetchApprovalForOrgJoinWatch(
+                    approvalId,
+                    env,
+                    client,
+                  );
                   await applyOrgJoinApproval(ctx, approval);
                 } catch (error) {
                   console.warn(

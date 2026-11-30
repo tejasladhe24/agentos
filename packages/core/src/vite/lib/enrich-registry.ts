@@ -101,6 +101,7 @@ export function enrichRegistry(model: RegistryModel): RegistryModel {
         meta: ext.meta,
         ui: ext.ui,
         agent: ext.agent,
+        functions: ext.functions ?? [],
         ...(ext.metaPath ? { metaPath: ext.metaPath } : {}),
         ...(ext.apiRoutesDir ? { apiRoutesDir: ext.apiRoutesDir } : {}),
         ...(ext.service ? { service: ext.service } : {}),

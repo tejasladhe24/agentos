@@ -127,14 +127,19 @@ export function subscribeUrl(topics: string | string[], env?: EnvMap): string {
 export async function claim(
   limit = 1,
   env?: EnvMap,
+  opts?: { topics?: string[] },
 ): Promise<{ messages: OutboxMessage[] }> {
   const resolved = env ?? Bun.env;
   const base = resolveEventsApiBase(resolved);
+  const topics = opts?.topics?.filter((t) => t.length > 0);
   return jsonFetch<{ messages: OutboxMessage[] }>(
     `${base}/queue/claim`,
     {
       method: 'POST',
-      body: { limit },
+      body: {
+        limit,
+        ...(topics && topics.length > 0 ? { topics } : {}),
+      },
       headers: eventsServiceHeaders(resolved),
     },
     'events claim',

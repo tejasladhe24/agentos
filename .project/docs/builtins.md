@@ -24,6 +24,7 @@ Shipped in `packages/core/builtins/`. Registry flags: `kind: "builtin"`, `driven
 | **audit**         | Append-only Activity log via db-store; Activity Bar **secondary** (`ListBullets`, chrome label **Activity**) opens `ui/page.tsx` — **not** the `events` outbox                                                       |
 | **vector-store**  | Org-scoped embedding upsert / similarity query (pgvector; in-memory for local/tests)                                                                                                                                 |
 | **inbound-email** | Email manager UI + per-org inbound address → attachments in `files` + `email.received` event                                                                                                                         |
+| **functions**     | Durable functions runtime (Inngest-style) over db-store: event-triggered runs, memoized steps, `waitForEvent` / HITL resume, HMAC-signed extension invokes (port **6122**)                                           |
 
 ## Access pattern
 
@@ -33,7 +34,7 @@ Extension Manager shows builtins as **locked**.
 
 ## Scale / replicas
 
-HITL approvals, the notifications recent inbox, and the **events** durable outbox / job scheduler persist through **db-store** (Postgres), so a **single-replica** restart keeps pending approvals, recent toasts, undelivered events, and scheduled jobs. **SSE live subscribe** on `events` is still process-local — multiple Shell/gateway replicas will not share one SSE fanout. Prefer `max_instances` / ECS/EKS replicas at **1** for live Shell SSE until a shared pub/sub exists; durable **claim / ack** consumers can already run multi-replica because leases live in db-store.
+HITL approvals, the notifications recent inbox, the **events** durable outbox / job scheduler, and the **functions** run/step/wait collections persist through **db-store** (Postgres), so a **single-replica** restart keeps pending approvals, recent toasts, undelivered events, scheduled jobs, and waiting durable runs. **SSE live subscribe** on `events` is still process-local — multiple Shell/gateway replicas will not share one SSE fanout. Prefer `max_instances` / ECS/EKS replicas at **1** for live Shell SSE until a shared pub/sub exists; durable **claim / ack** consumers (and the functions scheduler with run leases + fencing epochs) can already run multi-replica because leases live in db-store. Still prefer a **single active** functions scheduler replica unless you rely on fencing.
 
 **cache-store** defaults to in-memory. Set `AGENT_OS_EXT_CACHE_STORE_REDIS_URL` (`redis://…` / `rediss://…`, portable protocol — Upstash, ElastiCache, local) before raising `max_instances` / replicas above **1** when replicas must share permission caches, rate limits, or page fingerprints. `GET /health` reports `backend: "memory" | "redis"`. Redis via cache-store is still optional for events SSE fanout (not implemented yet).
 
@@ -56,7 +57,7 @@ Builtin **`events`** writes every `POST /publish` to platform collection `events
 | -------- | ----------------------------- | ------------------------------------------------------------------- |
 | `POST`   | `/api/ext/events/publish`     | Durable insert + SSE fanout                                         |
 | `GET`    | `/api/ext/events/subscribe`   | SSE (live, process-local)                                           |
-| `POST`   | `/api/ext/events/queue/claim` | Claim due messages (`limit`)                                        |
+| `POST`   | `/api/ext/events/queue/claim` | Claim due messages (`limit`, optional `topics: string[]`)           |
 | `POST`   | `/api/ext/events/queue/ack`   | Ack by `id`                                                         |
 | `POST`   | `/api/ext/events/queue/nack`  | Nack → backoff; after max attempts → `dead`                         |
 | `POST`   | `/api/ext/events/jobs`        | Register `kind: "at" \| "cron"` job (`action: "publish" \| "http"`) |
@@ -830,3 +831,29 @@ Resend's `email.received` webhook carries metadata only. On each delivery the bu
 - **Test connection** checks the registered webhook is enabled (or that a manual signing secret is set) and reminds you to send a message to the receiving domain.
 
 **Local:** keep `PROVIDER=fixture`, set `WEBHOOK_SECRET`, and POST a signed JSON body to `/webhooks/fixture` (see builtin tests).
+
+## Functions (durable runs)
+
+Builtin **`functions`** (port **6122**) is an Inngest-style durable runner over db-store. It claims the events outbox with a topic filter derived from registered functions (+ `hitl.resolved`), creates or wakes runs, and HMAC-POSTs to extension `POST /_functions/:id` handlers.
+
+| Method | Path                                 | Role                                     |
+| ------ | ------------------------------------ | ---------------------------------------- |
+| `GET`  | `/api/ext/functions/health`          | Liveness                                 |
+| `GET`  | `/api/ext/functions/runs`            | List runs (`status`, `functionId` query) |
+| `GET`  | `/api/ext/functions/runs/:id`        | Run + step memo                          |
+| `POST` | `/api/ext/functions/runs/:id/cancel` | Cancel a non-terminal run                |
+| `POST` | `/api/ext/functions/tick`            | One scheduler tick (service token)       |
+| `GET`  | `/api/ext/functions/definitions`     | Registered function defs                 |
+
+| Variable                                 | Role                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| `AGENT_OS_FUNCTIONS_HMAC_SECRET`         | Shared secret for scheduler → extension invokes (CLI generates per stack)   |
+| `AGENT_OS_FUNCTIONS_REGISTRY`            | JSON array of `{ id, extensionId, on, invokeUrl, … }` (CLI fills from scan) |
+| `AGENT_OS_FUNCTIONS_DISABLED_EXTENSIONS` | JSON array of extension ids (or `{ id: false }` map) to pause runs          |
+| `AGENT_OS_EXT_FUNCTIONS_TICK_MS`         | Scheduler poll (default 1000)                                               |
+| `AGENT_OS_EXT_FUNCTIONS_LEASE_MS`        | Run lease (default 30000)                                                   |
+| `AGENT_OS_EXT_FUNCTIONS_MAX_ATTEMPTS`    | Fail after N errors (default 5)                                             |
+
+Permissions: `functions.runs.read`, `functions.runs.cancel`.
+
+See [cookbook/durable-functions.md](./cookbook/durable-functions.md).

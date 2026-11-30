@@ -129,6 +129,7 @@ Always running. Extension Bun APIs talk to them through `@agentos/core/api/*`. S
 | **audit**         | Append-only “who did what”                                                                                      |
 | **vector-store**  | Org-scoped embeddings (pgvector; in-memory for local/tests)                                                     |
 | **inbound-email** | Per-org inbound address → attachments in files + `email.received` event                                         |
+| **functions**     | Durable event-triggered runs (memoized steps, HITL waits, HMAC invoke)                                          |
 | **settings**      | App preferences UI in the Shell                                                                                 |
 
 Hard rules: only **auth**, **db-store**, and **vector-store** may hold SQL credentials. Customers never get a product `DATABASE_URL`.

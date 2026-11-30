@@ -15,6 +15,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@agentos/core/builtins/db-store/tests/pg-test-db';
+import { memoryOrgJoinHitl } from './org-join-hitl-memory';
 
 const BASE = 'http://127.0.0.1:6110';
 const APP = 'http://localhost:5173';
@@ -61,6 +62,7 @@ describe('email verification (email/password sign-up)', () => {
       baseURL: BASE,
       appOrigin: APP,
       secret: 'test-secret-at-least-32-characters-long!!',
+      orgJoinHitl: memoryOrgJoinHitl(),
       sendEmail: async (message) => {
         sent.push(message);
       },
@@ -299,6 +301,7 @@ describe('email delivery not configured (production stand-in)', () => {
       appOrigin: APP,
       secret: 'test-secret-at-least-32-characters-long!!',
       emailConfigured: false,
+      orgJoinHitl: memoryOrgJoinHitl(),
       sendEmail: async (message) => {
         sent.push(message);
       },

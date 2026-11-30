@@ -1,5 +1,5 @@
 /**
- * @agentos/core/api/hitl — HTTP client for builtin `hitl` (ticket 23).
+ * @agentos/core/api/hitl — HTTP client for builtin `hitl` (ticket 23 + 140).
  */
 
 import { getJson, postJson, resolveExtApiBase, type EnvMap } from './http';
@@ -16,6 +16,10 @@ export type Approval = {
   title: string;
   body?: string;
   metadata?: Record<string, unknown>;
+  userId?: string;
+  orgId?: string;
+  source?: string;
+  idempotencyKey?: string;
   status: ApprovalStatus;
   createdAt: string;
   resolvedAt?: string;
@@ -25,6 +29,10 @@ export type CreateApprovalInput = {
   title: string;
   body?: string;
   metadata?: Record<string, unknown>;
+  userId?: string;
+  orgId?: string;
+  source?: string;
+  idempotencyKey?: string;
 };
 
 export type ListApprovalsResult = { approvals: Approval[] };

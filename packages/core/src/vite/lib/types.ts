@@ -240,6 +240,20 @@ export type ExtensionMeta = {
    * Effective ids: `<resource>.<action>`.
    */
   permissions?: ExtensionMetaPermissions;
+  /**
+   * Durable functions declared for Python services (ticket 140).
+   * Bun extensions prefer `functions/*.ts` default exports; both merge.
+   */
+  functions?: ExtensionMetaFunction[];
+};
+
+/** One durable function declaration (`meta.json` `functions[]` or scanned TS). */
+export type ExtensionMetaFunction = {
+  id: string;
+  on: string | string[];
+  match?: { path: string; value?: unknown };
+  concurrency?: number;
+  idempotencyKey?: string;
 };
 
 /**
@@ -305,6 +319,22 @@ export type ScannedExtension = {
     /** Gateway mount; set for dual `meta.service` (default `/_service`). */
     mount?: string;
   };
+  /**
+   * Durable functions discovered from `functions/*.ts` and/or
+   * `meta.json` `functions[]` (ticket 140).
+   */
+  functions?: ExtensionFunctionDescriptor[];
+};
+
+/** Registry entry for a durable function (scheduler + virtual module). */
+export type ExtensionFunctionDescriptor = {
+  id: string;
+  on: string[];
+  match?: { path: string; value?: unknown };
+  concurrency?: number;
+  idempotencyKey?: string;
+  /** Absolute path to the TS module when scanned from disk. */
+  sourcePath?: string;
 };
 
 /** In-memory registry model produced by the scanner + enrichment. */

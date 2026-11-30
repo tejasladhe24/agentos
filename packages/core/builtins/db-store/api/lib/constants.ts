@@ -39,6 +39,10 @@ export const PLATFORM_COLLECTIONS = new Set([
   'notifications',
   'events_outbox',
   'events_jobs',
+  /** Durable function runs / step memo / waits (ticket 140); soft-tenancy via data.orgId. */
+  'function_runs',
+  'function_steps',
+  'function_waits',
   /** Inbound email address → orgId directory (ticket 86). */
   'inbound_addresses',
   /** Inbound email BYOK webhook connection id → orgId (ticket 106). */

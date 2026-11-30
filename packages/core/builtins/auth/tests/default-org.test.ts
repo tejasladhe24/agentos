@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 
-import type { Approval } from '@agentos/core/api/hitl';
 import { DEMO_ADMIN } from '@agentos/core/builtins/auth/api/lib/constants';
 import { createAuth } from '@agentos/core/builtins/auth/api/lib/create-auth';
 import {
@@ -10,45 +9,13 @@ import {
 import type { AuthEmailMessage } from '@agentos/core/builtins/auth/api/lib/email-verification';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import { cookieHeaderFrom } from '@agentos/core/builtins/auth/api/lib/http';
-import {
-  applyOrgJoinApproval,
-  type OrgJoinHitlClient,
-} from '@agentos/core/builtins/auth/api/lib/org-join-hitl';
+import { applyOrgJoinApproval } from '@agentos/core/builtins/auth/api/lib/org-join-hitl';
 import { removeOrgMember } from '@agentos/core/builtins/auth/api/lib/org-store';
 import {
   createTestDatabase,
   type TestDatabase,
 } from '@agentos/core/builtins/db-store/tests/pg-test-db';
-
-function memoryOrgJoinHitl(): OrgJoinHitlClient {
-  const store = new Map<string, Approval>();
-  return {
-    async createApproval(input) {
-      const approval: Approval = {
-        id: crypto.randomUUID(),
-        title: input.title,
-        ...(input.body !== undefined ? { body: input.body } : {}),
-        ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      };
-      store.set(approval.id, approval);
-      return approval;
-    },
-    async listApprovals(status) {
-      const all = [...store.values()];
-      return status ? all.filter((a) => a.status === status) : all;
-    },
-    async getApproval(id) {
-      const approval = store.get(id);
-      if (!approval) throw new Error(`approval ${id} not found`);
-      return approval;
-    },
-    async publishRequested() {
-      // no-op in tests
-    },
-  };
-}
+import { memoryOrgJoinHitl } from './org-join-hitl-memory';
 
 describe('isGenericEmailDomain', () => {
   test.each([

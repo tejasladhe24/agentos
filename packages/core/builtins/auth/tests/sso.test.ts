@@ -15,6 +15,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@agentos/core/builtins/db-store/tests/pg-test-db';
+import { memoryOrgJoinHitl } from './org-join-hitl-memory';
 
 function cookieHeaderFrom(response: Response): string {
   const cookies =
@@ -55,6 +56,7 @@ describe('auth SSO (Better Auth plugin)', () => {
       secret: 'test-secret-at-least-32-characters-long!!',
       appOrigin: 'http://localhost:5173',
       seedDemoUsers: true,
+      orgJoinHitl: memoryOrgJoinHitl(),
       ssoEnv: { trustedOrigins: IDP_ORIGIN },
       ssoOptions: { defaultSSO: [MOCK_SSO] },
     });

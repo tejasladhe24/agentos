@@ -6,27 +6,50 @@ import type {
 
 export type { Approval, ApprovalStatus };
 
-/** Durable approvals store backed by db-store (ticket 61). */
+export type CreateApprovalInput = {
+  title: string;
+  body?: string;
+  metadata?: Record<string, unknown>;
+  userId?: string;
+  orgId?: string;
+  source?: string;
+  idempotencyKey?: string;
+};
+
+/** Durable approvals store backed by db-store (ticket 61 + 140). */
 export function createApprovalsStore(db: DbStoreClient) {
   return {
-    async create(input: {
-      title: string;
-      body?: string;
-      metadata?: Record<string, unknown>;
-    }): Promise<Approval> {
+    async create(input: CreateApprovalInput): Promise<Approval> {
+      const idempotencyKey = input.idempotencyKey?.trim();
+      const orgId = input.orgId?.trim();
+      if (idempotencyKey && orgId) {
+        const existing = await db.findByIdempotencyKey(orgId, idempotencyKey);
+        if (existing) return existing;
+      }
+
       const approval: Approval = {
         id: crypto.randomUUID(),
         title: input.title,
         ...(input.body !== undefined ? { body: input.body } : {}),
         ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+        ...(input.userId ? { userId: input.userId } : {}),
+        ...(orgId ? { orgId } : {}),
+        ...(input.source?.trim() ? { source: input.source.trim() } : {}),
+        ...(idempotencyKey ? { idempotencyKey } : {}),
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
       return db.insert(approval);
     },
 
-    async list(status?: ApprovalStatus): Promise<Approval[]> {
-      return db.query(status);
+    async list(input?: {
+      status?: ApprovalStatus;
+      userId?: string;
+    }): Promise<Approval[]> {
+      return db.query({
+        ...(input?.status ? { status: input.status } : {}),
+        ...(input?.userId ? { userId: input.userId } : {}),
+      });
     },
 
     async get(id: string): Promise<Approval | undefined> {

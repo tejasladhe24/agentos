@@ -17,6 +17,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@agentos/core/builtins/db-store/tests/pg-test-db';
+import { memoryOrgJoinHitl } from './org-join-hitl-memory';
 
 function cookieHeaderFrom(response: Response): string {
   const cookies =
@@ -62,6 +63,7 @@ describe('auth permission check + cache-store', () => {
       databaseUrl: testDb.url,
       baseURL: 'http://127.0.0.1:6110',
       secret: 'test-secret-at-least-32-characters-long!!',
+      orgJoinHitl: memoryOrgJoinHitl(),
       permissionCache: {
         baseUrl: 'http://127.0.0.1:6112',
         fetchImpl,
@@ -162,6 +164,7 @@ describe('auth permission check + cache-store', () => {
       databaseUrl: downDb.url,
       baseURL: 'http://127.0.0.1:6110',
       secret: 'test-secret-at-least-32-characters-long!!',
+      orgJoinHitl: memoryOrgJoinHitl(),
       permissionCache: {
         baseUrl: 'http://127.0.0.1:6112',
         fetchImpl: downFetch,

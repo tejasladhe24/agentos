@@ -2,9 +2,27 @@
   "name": "Invoice Bot",
   "icon": "Receipt",
   "api": {
-    "language": "python",
-    "root": "../../services/invoice-bot",
+    "language": "bun",
     "port": 6102,
-    "health": "/health"
-  }
+    "routesDir": "api/routes"
+  },
+  "service": {
+    "root": "../../services/invoice-bot",
+    "port": 6202,
+    "health": "/health",
+    "mount": "/_service"
+  },
+  "public": {
+    "openApiPrefixes": ["/_functions"]
+  },
+  "events": {
+    "publishes": ["invoice-bot.invoice.approved-for-payment"],
+    "subscribes": ["hitl.resolved"]
+  },
+  "functions": [
+    {
+      "id": "pay-invoice-py",
+      "on": "invoice.approved-for-payment.py"
+    }
+  ]
 }

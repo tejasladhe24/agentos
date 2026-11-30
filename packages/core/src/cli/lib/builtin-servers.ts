@@ -35,6 +35,11 @@ export const BUILTIN_SERVERS: readonly BuiltinServer[] = [
     entry: './builtins/inbound-email/api/server.ts',
     port: 6121,
   },
+  {
+    name: 'functions',
+    entry: './builtins/functions/api/server.ts',
+    port: 6122,
+  },
 ] as const;
 
 /** 256-bit random hex secret for service-to-service auth within one stack. */
@@ -65,5 +70,15 @@ export function builtinApiEnv(
   env.AGENT_OS_GLOBAL_GATEWAY_URL = gatewayUrl;
   env.AGENT_OS_EVENTS_SERVICE_TOKEN =
     Bun.env.AGENT_OS_EVENTS_SERVICE_TOKEN?.trim() || randomServiceToken();
+  env.AGENT_OS_FUNCTIONS_HMAC_SECRET =
+    Bun.env.AGENT_OS_FUNCTIONS_HMAC_SECRET?.trim() || randomServiceToken();
+  if (Bun.env.AGENT_OS_FUNCTIONS_REGISTRY?.trim()) {
+    env.AGENT_OS_FUNCTIONS_REGISTRY =
+      Bun.env.AGENT_OS_FUNCTIONS_REGISTRY.trim();
+  }
+  if (Bun.env.AGENT_OS_FUNCTIONS_DISABLED_EXTENSIONS?.trim()) {
+    env.AGENT_OS_FUNCTIONS_DISABLED_EXTENSIONS =
+      Bun.env.AGENT_OS_FUNCTIONS_DISABLED_EXTENSIONS.trim();
+  }
   return env;
 }

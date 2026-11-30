@@ -8,6 +8,7 @@ import {
   resolvePythonCmd,
   workerProcessEnv,
 } from './discover-extensions';
+import { buildFunctionsRegistryEnv } from './functions-registry';
 import { corePackageRoot, repoRoot } from './paths';
 import type { ProcessManager } from './process-manager';
 
@@ -30,6 +31,10 @@ export function spawnAgentOsStack(options: SpawnStackOptions): void {
   const gatewayUrl = options.gatewayUrl;
   // Vite may bind only `[::1]`, so the `127.0.0.1` gateway fallback can refuse connections.
   const apiEnv = builtinApiEnv(gatewayUrl);
+  const functionsRegistry = buildFunctionsRegistryEnv(extensionsDir);
+  if (functionsRegistry) {
+    apiEnv.AGENT_OS_FUNCTIONS_REGISTRY = functionsRegistry;
+  }
 
   console.log(`[agentos] starting builtin APIs…`);
   for (const server of BUILTIN_SERVERS) {

@@ -1,0 +1,17 @@
+{
+  "name": "Functions",
+  "icon": "FlowArrow",
+  "activityBarSection": "secondary",
+  "api": {
+    "language": "bun",
+    "port": 6122
+  },
+  "permissions": {
+    "resource": "functions",
+    "label": "Durable functions",
+    "actions": [
+      { "id": "runs.read", "label": "Inspect function runs" },
+      { "id": "runs.cancel", "label": "Cancel function runs" }
+    ]
+  }
+}

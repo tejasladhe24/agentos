@@ -133,11 +133,18 @@ export async function handleQueueClaim(
     typeof limitRaw === 'number' && limitRaw > 0
       ? Math.min(Math.floor(limitRaw), 100)
       : 1;
+  const topicsRaw = body?.topics;
+  const topics = Array.isArray(topicsRaw)
+    ? topicsRaw.filter(
+        (t): t is string => typeof t === 'string' && t.length > 0,
+      )
+    : undefined;
   try {
     const messages = await deps.outbox.claim({
       limit,
       workerId: deps.workerId,
       leaseMs: deps.leaseMs,
+      ...(topics && topics.length > 0 ? { topics } : {}),
     });
     return json({ messages });
   } catch (error) {

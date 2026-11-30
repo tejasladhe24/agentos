@@ -7,6 +7,7 @@ import {
 import type { AuthEmailMessage } from '@agentos/core/builtins/auth/api/lib/email-verification';
 import { handleAuthRequest } from '@agentos/core/builtins/auth/api/lib/handle-request';
 import { createTestDatabase } from '@agentos/core/builtins/db-store/tests/pg-test-db';
+import { memoryOrgJoinHitl } from './org-join-hitl-memory';
 
 describe('isPostgresUrl', () => {
   test('detects postgres and postgresql schemes', () => {
@@ -46,6 +47,7 @@ describe('createAuth postgres backend', () => {
         appOrigin: 'http://localhost:5173',
         secret: 'test-secret-at-least-32-characters-long!!',
         seedDemoUsers: false,
+        orgJoinHitl: memoryOrgJoinHitl(),
         sendEmail: async (message) => {
           sent.push(message);
         },

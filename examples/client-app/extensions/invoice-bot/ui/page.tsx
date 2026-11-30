@@ -67,7 +67,10 @@ export default function Page() {
     setBusy(true);
     setError(null);
     try {
-      const res = await api.fetch('/invoices?limit=50', { method: 'GET' });
+      // Dual Bun+Python (ticket 140/83): invoices live on the linked service.
+      const res = await api.fetch('/_service/invoices?limit=50', {
+        method: 'GET',
+      });
       if (!res.ok) {
         let message = `Failed to load invoices (${res.status})`;
         try {
@@ -85,7 +88,7 @@ export default function Page() {
             'Sign in required to view invoices (demo: admin@example.com / password123)';
         } else if (res.status === 502) {
           message =
-            'Invoice API unreachable (502). Restart `bun dev` (starts invoice-bot on 6102) or see services/invoice-bot/README.md.';
+            'Invoice API unreachable (502). Restart `bun dev` (Bun :6102 + Python :6202 `/_service`) or see services/invoice-bot/README.md.';
         } else if (res.status === 503) {
           message =
             'Auth/db-store unreachable from invoice-bot. Set AGENT_OS_AUTH_API_BASE=http://127.0.0.1:6110 (and DB/HITL bases) when starting uvicorn.';
