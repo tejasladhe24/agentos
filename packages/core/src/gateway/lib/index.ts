@@ -1,6 +1,12 @@
 /** @agentos/core/gateway — host-agnostic fetch handlers. */
 
 export { createGateway } from './create-gateway';
+export { createPlansEnablement } from './plans-enablement';
+export type { PlansEnablement } from './plans-enablement';
+export {
+  GATEWAY_ORG_ID_HEADER,
+  resolveRequestOrgId,
+} from './resolve-request-org';
 export {
   createAgentControlPlaneHandler,
   parseAgentExtensionEnablePath,

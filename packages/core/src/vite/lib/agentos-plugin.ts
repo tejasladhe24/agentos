@@ -16,8 +16,10 @@ import {
   createDbStoreEnableStatePersister,
   createExtensionEnableState,
   createGateway,
+  createPlansEnablement,
   hydrateExtensionEnableStateWithRetry,
 } from '@agentos/core/gateway/lib/index';
+import { createDbPlansStore } from '@agentos/core/plans';
 
 import { toConnectMiddleware, type ConnectMiddleware } from './connect-adapter';
 import { collectEntryCss } from './collect-entry-css';
@@ -172,6 +174,12 @@ export function agentos(options: AgentosPluginOptions = {}): Plugin {
     use: (fn: ConnectMiddleware) => void;
   }): void => {
     // Single Connect bridge over portable createGateway (ticket 53).
+    const config = getResolvedConfig();
+    const plansDisabled = config.tenancy.orgs === 'single';
+    const plansEnablement = createPlansEnablement(
+      plansDisabled ? undefined : createDbPlansStore(),
+      { plansDisabled },
+    );
     middlewares.use(
       toConnectMiddleware(
         createGateway({
@@ -180,6 +188,7 @@ export function agentos(options: AgentosPluginOptions = {}): Plugin {
           enableStatePersister,
           getPublicRoot,
           resolveHtmlScriptSrc: virtualExtEntryScriptSrc,
+          plansEnablement,
         }),
       ),
     );

@@ -1,3 +1,8 @@
+import {
+  assignDefaultPlanToOrg,
+  createDbPlansStore,
+} from '@agentos/core/plans';
+
 import { ORG_ROLE_ORG_ADMIN } from './org-roles';
 import type { AuthDb } from './rbac-store';
 
@@ -97,6 +102,14 @@ export async function createOrganization(
   );
 
   await setActiveOrg(db, input.creatorUserId, id);
+
+  // Ticket 124: assign default plan (best-effort; never fails org create).
+  try {
+    await assignDefaultPlanToOrg(createDbPlansStore(), id);
+  } catch {
+    // plans / db-store may be down during isolated auth tests
+  }
+
   return { id, name, createdAt };
 }
 

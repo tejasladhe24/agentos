@@ -1,3 +1,14 @@
+import type { IntegrationsKit } from '@agentos/core/api/integrations';
+import {
+  gateMonthlyMeter,
+  METER_EMAIL_ORG,
+  METER_EMAIL_PLATFORM,
+  METER_SMS_ORG,
+  METER_SMS_PLATFORM,
+  recordMeterDelta,
+  type UsageCountersStore,
+} from '@agentos/core/usage';
+
 import {
   checkNotificationsPermission,
   type PermissionResult,
@@ -10,8 +21,6 @@ import {
   readJsonBody,
   unavailable,
 } from './http';
-import type { IntegrationsKit } from '@agentos/core/api/integrations';
-
 import {
   E164_PATTERN,
   EMAIL_SEND_INTEGRATION,
@@ -41,6 +50,10 @@ export type NotifyRouteDeps = {
   userPrefs?: UserEmailPrefsStore;
   /** Per-user SMS sender number preferences. */
   userSmsPrefs?: UserSmsPrefsStore;
+  /** Ticket 125 email/SMS meters + plan gates. */
+  usageCounters?: UsageCountersStore;
+  /** When true (`tenancy.orgs: 'single'`), meter but do not enforce. */
+  usageLimitsDisabled?: boolean;
   fetchImpl?: typeof fetch;
   runtimeEnv?: Record<string, string | undefined>;
   resolveOrg?: (
@@ -302,6 +315,42 @@ export async function handleNotify(
       return json({ ok: true, notification: entry });
     }
 
+    // Ticket 125: gate platform email/SMS against plan monthly limits.
+    if (
+      deps.usageCounters &&
+      orgId &&
+      source === 'platform' &&
+      (channel === 'email' || channel === 'sms')
+    ) {
+      const meter =
+        channel === 'email' ? METER_EMAIL_PLATFORM : METER_SMS_PLATFORM;
+      const limitKey = channel === 'email' ? 'emailPerMonth' : 'smsPerMonth';
+      const gate = await gateMonthlyMeter({
+        counters: deps.usageCounters,
+        orgId,
+        meter,
+        limitKey,
+        limitsDisabled: deps.usageLimitsDisabled,
+      });
+      if (!gate.ok) {
+        entry = await deps.store.markStatus(entry.id, 'failed', {
+          source,
+          error: gate.message,
+        });
+        return json(
+          {
+            error: gate.error,
+            message: gate.message,
+            meter: gate.meter,
+            limit: gate.limit,
+            used: gate.used,
+            notification: entry,
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     let fromOverride = bodyFrom;
     const prefsStore =
       channel === 'email'
@@ -328,6 +377,24 @@ export async function handleNotify(
         ? { provider: result.provider, source }
         : { provider: result.provider, source, error: result.error },
     );
+
+    if (
+      result.ok &&
+      deps.usageCounters &&
+      orgId &&
+      (channel === 'email' || channel === 'sms')
+    ) {
+      const meter =
+        channel === 'email'
+          ? source === 'org'
+            ? METER_EMAIL_ORG
+            : METER_EMAIL_PLATFORM
+          : source === 'org'
+            ? METER_SMS_ORG
+            : METER_SMS_PLATFORM;
+      void recordMeterDelta(deps.usageCounters, orgId, meter, 1);
+    }
+
     return json({ ok: true, notification: entry });
   } catch (error) {
     return unavailable(error);

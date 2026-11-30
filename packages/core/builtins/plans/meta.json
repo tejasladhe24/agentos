@@ -1,0 +1,34 @@
+{
+  "name": "Plans",
+  "icon": "ClipboardText",
+  "api": {
+    "language": "bun",
+    "port": 6123
+  },
+  "settings": [
+    {
+      "id": "plans",
+      "label": "Plans",
+      "group": "Platform",
+      "scope": "deployment",
+      "entries": [
+        {
+          "id": "plan-editor",
+          "label": "Plans & orgs"
+        }
+      ]
+    },
+    {
+      "id": "org-plan",
+      "label": "Your plan",
+      "group": "Account",
+      "scope": "org",
+      "entries": [
+        {
+          "id": "org-plan-view",
+          "label": "Plan details"
+        }
+      ]
+    }
+  ]
+}

@@ -7,7 +7,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from '@agentos/ui/components/alert';
-import { FieldGroup } from '@agentos/ui/components/field';
+import { FieldGroup, FieldSeparator } from '@agentos/ui/components/field';
 
 import {
   AiModelCatalogLoader,
@@ -15,6 +15,10 @@ import {
   type AiModelCatalog,
   type AiModelKind,
 } from './ai-model-field';
+import {
+  AiOperatorUsageSection,
+  AiOrgUsageSection,
+} from './components/ai-usage-section';
 
 type EmbeddingStatus = {
   current: string | null;
@@ -34,7 +38,7 @@ const MODEL_FIELDS: Record<string, AiModelKind> = {
  * as fallback. Mounted by the Shell Settings host.
  */
 export default function AiSettings() {
-  useSettingsTarget();
+  const target = useSettingsTarget();
   const api = useHostApi();
   const [catalogs, setCatalogs] = useState<Record<string, AiModelCatalog>>({});
   const [embedding, setEmbedding] = useState<EmbeddingStatus | null>(null);
@@ -50,8 +54,19 @@ export default function AiSettings() {
   }, [api]);
 
   useEffect(() => {
+    if (target.section === 'ai-usage-ops') return;
     void loadEmbeddingStatus();
-  }, [loadEmbeddingStatus]);
+  }, [loadEmbeddingStatus, target.section]);
+
+  if (target.section === 'ai-usage-ops') {
+    return (
+      <SettingsPage data-slot="ai-settings">
+        <FieldGroup className="gap-8">
+          <AiOperatorUsageSection />
+        </FieldGroup>
+      </SettingsPage>
+    );
+  }
 
   return (
     <SettingsPage data-slot="ai-settings">
@@ -102,6 +117,8 @@ export default function AiSettings() {
             );
           }}
         />
+        <FieldSeparator />
+        <AiOrgUsageSection />
       </FieldGroup>
     </SettingsPage>
   );

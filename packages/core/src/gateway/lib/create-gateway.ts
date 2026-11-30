@@ -16,6 +16,7 @@ export function createGateway(ctx: GatewayContext): GatewayHandler {
     ctx.getModel,
     ctx.enableState,
     fetchImpl,
+    ctx.plansEnablement,
   );
 
   const handlers: GatewayHandler[] = [
@@ -24,6 +25,8 @@ export function createGateway(ctx: GatewayContext): GatewayHandler {
       ctx.getModel,
       ctx.enableState,
       ctx.enableStatePersister,
+      ctx.plansEnablement,
+      fetchImpl,
     ),
     createAgentControlPlaneHandler(
       ctx.getModel,

@@ -58,17 +58,20 @@ export function useSettingsItems(
     (sessionRoles.includes('system_admin') ||
       sessionRoles.includes('operator'));
 
-  const items = useMemo(
-    () =>
-      buildSettingsItems({
-        extensions,
-        contributions,
-        isAdmin,
-        isOperator: operator,
-        orgAdminCan: agentosConfig.tenancy?.orgAdminCan,
-      }),
-    [extensions, contributions, isAdmin, operator],
-  );
+  const items = useMemo(() => {
+    const built = buildSettingsItems({
+      extensions,
+      contributions,
+      isAdmin,
+      isOperator: operator,
+      orgAdminCan: agentosConfig.tenancy?.orgAdminCan,
+    });
+    // Ticket 124: hide plans UI when tenancy.orgs === 'single'.
+    if (agentosConfig.tenancy?.orgs === 'single') {
+      return built.filter((item) => item.extensionId !== 'plans');
+    }
+    return built;
+  }, [extensions, contributions, isAdmin, operator]);
 
   const activeItem = useMemo(
     () => resolveActiveSettingsItem(items, options.selectedKey ?? storeKey),

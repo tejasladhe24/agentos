@@ -6,6 +6,7 @@ import type {
 
 import type { ExtensionEnableState } from './enable-state';
 import type { EnableStatePersister } from './enable-state-store';
+import type { PlansEnablement } from './plans-enablement';
 
 /** Fetch-style gateway route: `null` means pass to the next handler / host. */
 export type GatewayHandler = (
@@ -36,6 +37,8 @@ export type GatewayContext = {
    * When omitted, enable state stays process-local (tests / memory-only).
    */
   enableStatePersister?: EnableStatePersister;
+  /** Optional plan-aware enablement (ticket 124). */
+  plansEnablement?: PlansEnablement;
 };
 
 export type { RegistryModel, ScannedExtension, UiViewName };

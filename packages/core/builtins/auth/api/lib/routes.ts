@@ -5,6 +5,7 @@ import {
   putSecret,
 } from '@agentos/core/api/secrets';
 import type { OrgAdminCapability } from '@agentos/core/config';
+import { checkSeatLimit, createDbPlansStore } from '@agentos/core/plans';
 
 import {
   ORG_ROLE_MEMBER,
@@ -1110,6 +1111,29 @@ export async function handleInviteOrgMember(
   }
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json({ error: 'valid email required' }, { status: 400 });
+  }
+
+  try {
+    const current = await listOrgMembers(ctx.db, gate.orgId);
+    const seat = await checkSeatLimit(
+      createDbPlansStore(),
+      gate.orgId,
+      current.length,
+      1,
+    );
+    if (!seat.ok) {
+      return json(
+        {
+          error: seat.error,
+          message: seat.message,
+          limit: seat.limit,
+          used: seat.used,
+        },
+        { status: 403 },
+      );
+    }
+  } catch {
+    // plans / db-store unavailable — do not block invites
   }
 
   const existingUser = await findUserByEmail(ctx.db, email);

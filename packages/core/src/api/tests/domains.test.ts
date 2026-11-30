@@ -224,6 +224,21 @@ describe('ai client', () => {
       generateText({ prompt: '' }, { AGENT_OS_AI_API_BASE: 'http://ai.test' }),
     ).rejects.toThrow(/ai generate-text failed \(400\)/);
   });
+
+  test('generateText forwards orgId for peer / ModelRouter callers', async () => {
+    mockFetch(({ url, headers }) => {
+      expect(url.endsWith('/generate-text')).toBe(true);
+      expect(headers.get('x-agentos-org-id')).toBe('org_router');
+      return Response.json({ text: 'ok' });
+    });
+    expect(
+      await generateText(
+        { prompt: 'hi' },
+        { AGENT_OS_AI_API_BASE: 'http://ai.test' },
+        { orgId: 'org_router' },
+      ),
+    ).toEqual({ text: 'ok' });
+  });
 });
 
 describe('hitl client', () => {

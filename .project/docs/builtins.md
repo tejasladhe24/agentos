@@ -704,9 +704,18 @@ Routes (on top of the shared [`/integrations/*` routes](#tenant-integrations-byo
 
 **Rotation:** saves/removals invalidate the kit cache in-process and publish `integration.changed` (other replicas drop their cache; TTL 30s bounds staleness). Built models are keyed by config hash, so a new key or model takes effect on the next request without a restart.
 
-**Usage attribution:** every real-provider call appends an **`ai.usage`** audit entry to the org's Activity log: `resource` = operation (`generate-text` / `generate-image` / `embed` / `chat`), `meta` = `{ source: 'org' | 'platform', provider, model, inputTokens?, outputTokens? }`. Mock calls and calls without an org are not recorded. Recording is best-effort and never fails the AI call.
+**Usage attribution + metering (ticket 125):** every real-provider call with an org:
 
-**Settings › AI** (`builtins/ai/ui/settings.tsx`) uses the shared `IntegrationSection`: provider picker, model selects filled from the provider's model list (**Load models**, automatic with a saved key or for the AI Gateway; **Other model id…** for unlisted ids), write-only key, source badge, Test, Remove, and an embedding-lock warning.
+1. Appends an **`ai.usage`** audit entry to the org's Activity log (`resource` = operation; `meta` = `{ source, provider, model, inputTokens?, outputTokens? }`).
+2. Increments tenant collection **`usage_counters`** for the UTC month (`YYYY-MM`): meter `ai.platform.tokens` or `ai.org.tokens` (BYOK). Language/chat use input+output tokens; image/embed count as **1** unit when the provider returns no tokens.
+
+Mock calls and calls without an org are not recorded. Recording is best-effort and never fails the AI call. Email/SMS/storage meters share the same collection (`email.*`, `sms.*`, `storage.platform.bytes`) — see [cookbook/usage-billing-hooks.md](./cookbook/usage-billing-hooks.md).
+
+**Usage gate:** platform-sourced calls check the org plan's `aiTokensPerMonth` (ticket **124**). Over limit → **403** `{ error: "usage_limit_reached", message, meter?, limit?, used? }`. Soft warning (~80%) notifies org admins once per period. Limits are **off** when `tenancy.orgs === 'single'`. Org BYOK (`source: org`) **skips** the gate. Views: `GET /usage`, operator `/usage/all` + `/usage/export`.
+
+**Product contract:** extensions (including ModelRouter) must call `@agentos/core/api/ai` / peer `/api/ext/ai/*` — never a parallel provider SDK. See [cookbook/ai-via-builtin.md](./cookbook/ai-via-builtin.md).
+
+**Settings › AI** (`builtins/ai/ui/settings.tsx`) uses the shared `IntegrationSection`: provider picker, model selects filled from the provider's model list (**Load models**, automatic with a saved key or for the AI Gateway; **Other model id…** for unlisted ids), write-only key, source badge, Test, Remove, embedding-lock warning, and **Usage this period**. Operators also get **Settings › AI usage** (deployment scope) with CSV export.
 
 **Data policy:** customer documents are never used for training. Where the provider exposes a per-request switch the builtin sets it: OpenAI Responses `store: false` (no 30-day response storage); AI Gateway `disallowPromptTraining: true` (+ `zeroDataRetention` when enabled). OpenAI and Anthropic do not train on API traffic by default; use a **paid** Gemini API tier for Google (free-tier prompts may be used to improve Google products). Configure org-level zero-retention agreements with the provider where required.
 

@@ -19,6 +19,7 @@ import {
   type Approval,
   type CreateApprovalInput,
 } from '@agentos/core/api/hitl';
+import { checkSeatLimit, createDbPlansStore } from '@agentos/core/plans';
 
 import type { AuthContext } from './create-auth';
 import { buildInviteUrl, renderOrgInviteEmail } from './email-verification';
@@ -29,6 +30,7 @@ import {
   findUserByEmail,
   getOrganization,
   isOrgMember,
+  listOrgMembers,
 } from './org-store';
 
 /** Stable metadata discriminator for org-join HITL approvals. */
@@ -204,6 +206,24 @@ export async function applyOrgJoinApproval(
 
   if (await isOrgMember(ctx.db, meta.userId, meta.orgId)) {
     return 'already_member';
+  }
+
+  try {
+    const members = await listOrgMembers(ctx.db, meta.orgId);
+    const seat = await checkSeatLimit(
+      createDbPlansStore(),
+      meta.orgId,
+      members.length,
+      1,
+    );
+    if (!seat.ok) {
+      console.warn(
+        `[agentos auth] org-join blocked for ${meta.orgId}: ${seat.message}`,
+      );
+      return 'ignored';
+    }
+  } catch {
+    // plans unavailable — do not block join
   }
 
   const existingUser = await findUserByEmail(ctx.db, meta.email);
