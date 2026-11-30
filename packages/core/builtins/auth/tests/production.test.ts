@@ -17,6 +17,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@agentos/core/builtins/db-store/tests/pg-test-db';
+import { memoryOrgJoinHitl } from './org-join-hitl-memory';
 
 const PG_URL = 'postgres://agentos:agentos@127.0.0.1:5432/agentos';
 
@@ -140,6 +141,7 @@ describe('createAuth production hardening', () => {
       databaseUrl: await tempDb(),
       baseURL: 'http://127.0.0.1:6110',
       secret: 'production-secret-at-least-32-characters!!',
+      orgJoinHitl: memoryOrgJoinHitl(),
       env: { AGENT_OS_GLOBAL_NODE_ENV: 'production' },
     });
 
@@ -166,6 +168,7 @@ describe('createAuth production hardening', () => {
       appOrigin: 'https://app.example.com',
       secret: 'test-secret-at-least-32-characters-long!!',
       seedDemoUsers: true,
+      orgJoinHitl: memoryOrgJoinHitl(),
       env: { AGENT_OS_GLOBAL_NODE_ENV: 'development' },
     });
 
@@ -199,6 +202,7 @@ describe('createAuth production hardening', () => {
       appOrigin: 'https://app.example.com',
       secret: 'production-secret-at-least-32-characters!!',
       seedDemoUsers: false,
+      orgJoinHitl: memoryOrgJoinHitl(),
       env: { AGENT_OS_GLOBAL_NODE_ENV: 'production' },
     });
 
