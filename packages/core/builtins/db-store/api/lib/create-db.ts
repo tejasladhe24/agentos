@@ -89,6 +89,29 @@ async function ensurePostgresSchema(db: PostgresDb): Promise<void> {
     CREATE INDEX IF NOT EXISTS documents_created_at_meta
     ON documents (collection, org_id, created_at DESC)
   `);
+
+  // Ticket 174: full-text search over JSON string values (org + collection scoped).
+  await db.execute(
+    sql.raw(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'documents' AND column_name = 'search_vector'
+      ) THEN
+        ALTER TABLE documents
+          ADD COLUMN search_vector tsvector
+          GENERATED ALWAYS AS (
+            jsonb_to_tsvector('english', data, '["string"]')
+          ) STORED;
+      END IF;
+    END $$;
+  `),
+  );
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS documents_search_vector_gin
+    ON documents USING GIN (search_vector)
+  `);
 }
 
 /** Set Postgres session GUC used by RLS for the remainder of the request. */

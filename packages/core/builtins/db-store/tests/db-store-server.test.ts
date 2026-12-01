@@ -817,6 +817,105 @@ describe('builtin db-store server', () => {
     }
   });
 
+  test('full-text search ranks hits and isolates orgs (ticket 174)', async () => {
+    await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/collections/kb_docs/insert', {
+        method: 'POST',
+        headers: orgHeaders(ORG_A),
+        body: JSON.stringify({
+          id: 'a1',
+          data: {
+            title: 'Quarterly invoice policy',
+            body: 'How to approve overdue invoices',
+          },
+        }),
+      }),
+    );
+    await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/collections/kb_docs/insert', {
+        method: 'POST',
+        headers: orgHeaders(ORG_A),
+        body: JSON.stringify({
+          id: 'a2',
+          data: { title: 'Office snacks', body: 'Tea and biscuits' },
+        }),
+      }),
+    );
+    await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/collections/kb_docs/insert', {
+        method: 'POST',
+        headers: orgHeaders(ORG_B),
+        body: JSON.stringify({
+          id: 'b1',
+          data: {
+            title: 'Secret invoice memo',
+            body: 'Org B overdue invoices only',
+          },
+        }),
+      }),
+    );
+
+    const badQ = await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/search', {
+        method: 'POST',
+        headers: orgHeaders(ORG_A),
+        body: JSON.stringify({ collections: ['kb_docs'] }),
+      }),
+    );
+    expect(badQ.status).toBe(400);
+
+    const platform = await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/search', {
+        method: 'POST',
+        headers: orgHeaders(ORG_A),
+        body: JSON.stringify({
+          q: 'invoice',
+          collections: ['audit_entries'],
+        }),
+      }),
+    );
+    expect(platform.status).toBe(400);
+
+    const hitA = await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/search', {
+        method: 'POST',
+        headers: orgHeaders(ORG_A),
+        body: JSON.stringify({
+          q: 'overdue invoices',
+          collections: ['kb_docs'],
+        }),
+      }),
+    );
+    expect(hitA.status).toBe(200);
+    const bodyA = (await hitA.json()) as {
+      items: Array<{ id: string; collection: string; rank: number }>;
+    };
+    expect(bodyA.items.map((i) => i.id)).toEqual(['a1']);
+    expect(bodyA.items[0]?.collection).toBe('kb_docs');
+    expect(bodyA.items[0]?.rank).toBeGreaterThan(0);
+
+    const hitB = await handleDbStoreRequest(
+      ctx,
+      new Request('http://127.0.0.1:6111/search', {
+        method: 'POST',
+        headers: orgHeaders(ORG_B),
+        body: JSON.stringify({
+          q: 'overdue invoices',
+          collections: ['kb_docs'],
+        }),
+      }),
+    );
+    expect(hitB.status).toBe(200);
+    const bodyB = (await hitB.json()) as { items: Array<{ id: string }> };
+    expect(bodyB.items.map((i) => i.id)).toEqual(['b1']);
+  });
+
   afterAll(async () => {
     await ctx?.close();
     await testDb?.drop();

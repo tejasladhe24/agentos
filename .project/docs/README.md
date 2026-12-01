@@ -22,5 +22,6 @@
 | [cookbook/durable-functions.md](./cookbook/durable-functions.md)     | Event-triggered durable functions + HITL waits           |
 | [cookbook/ai-via-builtin.md](./cookbook/ai-via-builtin.md)           | Products call AI only via builtin (ModelRouter / 125)    |
 | [cookbook/usage-billing-hooks.md](./cookbook/usage-billing-hooks.md) | Plans meters, limits, CSV export, billing events (125)   |
+| [cookbook/org-search.md](./cookbook/org-search.md)                   | Org full-text search over db-store (174)                 |
 
 Tickets live in [../tickets/](../tickets/) (`todo` → `in-progress` → `done`).
