@@ -1,6 +1,6 @@
 # 180 — AgencyOS vision freeze (PRD / concepts / roadmap)
 
-**Status:** todo  
+**Status:** in-progress  
 **Epic:** [179](./179-epic-agencyos-console-platform.md)  
 **Phase:** 0  
 **ADRs:** [007](../../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../../docs/adr/008-client-project-tenant-capability.md) (already authored — accept + wire through docs)
@@ -28,7 +28,7 @@ Make the console / client / project / tenant / CF-substrate model the documented
 - [x] PRD, concepts, roadmap updated and cross-linked (initial pass)
 - [x] Portfolio tickets noted blocked on epic **179** (tickets README)
 - [x] Architecture skill / AGENTS.md pointer to ADR 007/008
-- [ ] `bun run ci` green (docs-only OK) — run when opening the PR for this ticket
+- [x] `bun run ci` green (docs-only OK) — run when opening the PR for this ticket
 
 ## Verify
 
