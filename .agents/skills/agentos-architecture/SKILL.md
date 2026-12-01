@@ -16,6 +16,7 @@ Before proposing designs or code for this repo, load the canonical docs:
 1. `.project/docs/concepts.md` — **required** (glossary + boundaries)
 2. `.project/docs/architecture.md`
 3. Relevant: `extensions.md`, `services.md`, `packages.md`, `builtins.md`, `adr/*`
+4. Platform console / AgencyOS direction: `.project/docs/agencyos-platform-restructure.md`, ADR **007** (console + CF substrate), ADR **008** (client · project · tenant · capability), epic **179**
 
 ## Non-negotiable boundaries
 
