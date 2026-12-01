@@ -1,3 +1,8 @@
+import {
+  applyTraceResponseHeaders,
+  createTracer,
+  ensureTraceparentHeaders,
+} from '@agentos/core/observability';
 import { FEATURE_NOT_IN_PLAN } from '@agentos/core/plans';
 import { DEFAULT_SERVICE_MOUNT } from '@agentos/core/vite/lib/types';
 import type { ExtensionEnableState } from './enable-state';
@@ -160,6 +165,20 @@ export function createExtApiProxyHandler(
     const method = request.method.toUpperCase();
     const headers = collectForwardHeaders(request);
 
+    // Ticket 175: ensure W3C traceparent on upstream; record gateway span.
+    const ensured = ensureTraceparentHeaders(request);
+    for (const [name, value] of ensured.headers.entries()) {
+      const lower = name.toLowerCase();
+      if (lower === 'traceparent' || lower === 'x-agentos-trace-id') {
+        headers.set(name, value);
+      }
+    }
+    const tracer = createTracer({ request });
+    const gatewaySpan = tracer.startSpan('gateway.ext_proxy', {
+      'http.method': method,
+      'agentos.extension_id': parsed.extensionId,
+    });
+
     let body: ArrayBuffer | undefined;
     if (method !== 'GET' && method !== 'HEAD') {
       body = await request.arrayBuffer();
@@ -181,6 +200,8 @@ export function createExtApiProxyHandler(
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Upstream request failed';
+      tracer.endSpan(gatewaySpan, 'error', message);
+      void tracer.flush();
       return plainResponse(
         502,
         `Bad gateway for ${parsed.extensionId}: ${message}`,
@@ -192,6 +213,9 @@ export function createExtApiProxyHandler(
       if (HOP_BY_HOP.has(name.toLowerCase())) return;
       responseHeaders.set(name, value);
     });
+    applyTraceResponseHeaders(responseHeaders, ensured.context);
+    tracer.endSpan(gatewaySpan, upstreamRes.ok ? 'ok' : 'error');
+    void tracer.flush();
 
     if (method === 'HEAD') {
       return new Response(null, {

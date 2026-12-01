@@ -1,6 +1,6 @@
 # 175 — Observability (OpenTelemetry) and AI eval logs
 
-**Status:** todo
+**Status:** in-progress
 
 ## Goal
 
@@ -28,10 +28,10 @@ Propagate **W3C `traceparent`** across Shell → gateway → builtins → AI (an
 
 ## Done when
 
-- [ ] End-to-end trace id visible on an AI call when OTEL configured
-- [ ] Boot and AI work with OTEL unset
-- [ ] Eval helper + docs + tests
-- [ ] `bun run ci`
+- [x] End-to-end trace id visible on an AI call when OTEL configured
+- [x] Boot and AI work with OTEL unset
+- [x] Eval helper + docs + tests
+- [x] `bun run ci`
 
 ## Verify
 

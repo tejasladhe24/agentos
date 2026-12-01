@@ -14,6 +14,8 @@ Framework package. Parent exports:
 | `@agentos/core/api/auth`          | API routes          | Session + RBAC (Better Auth)                                                      |
 | `@agentos/core/api/store`         | API routes          | `dbStore`, `cacheStore` clients                                                   |
 | `@agentos/core/api/search`        | API routes          | Org full-text search over db-store (`search`) — ticket **174**                    |
+| `@agentos/core/api/observability` | API routes          | Trace helpers + `appendAiEval` (ticket **175**)                                   |
+| `@agentos/core/observability`     | Gateway / builtins  | W3C trace context, OTLP export, AI eval helper                                    |
 | `@agentos/core/api/vector-store`  | API routes          | Org-scoped embedding upsert / similarity query (pgvector)                         |
 | `@agentos/core/api/secrets`       | API routes          | Env + per-org vault (`listSecrets` / `getSecret` / `putSecret` / `deleteSecret`)  |
 | `@agentos/core/api/files`         | API routes          | Blob put/get/list/move/delete (`putBlob` / `listBlobs` / `moveBlob` / …)          |
