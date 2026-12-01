@@ -1,6 +1,6 @@
 # 140 — Durable functions runtime (approval-gated, event-driven) on db-store
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

@@ -1,6 +1,6 @@
 # 152 — Wait for backend health before session check (Cloudflare cold start)
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

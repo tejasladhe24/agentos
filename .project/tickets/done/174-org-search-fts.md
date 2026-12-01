@@ -1,6 +1,6 @@
 # 174 — Org full-text search (db-store FTS)
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

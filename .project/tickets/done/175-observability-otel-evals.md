@@ -1,6 +1,6 @@
 # 175 — Observability (OpenTelemetry) and AI eval logs
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 
