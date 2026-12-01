@@ -194,8 +194,27 @@ Agents must never promote tickets to `done/` themselves.
 174. Org full-text search (db-store FTS) — **done**
 175. Observability (OTEL traces + AI eval logs) — **done**
 176. Ticket reconciliation: promote covered in-progress → done — **done** (124, 125, 140, 150, 152, 161, 174, 175 → `done/`)
+177. Plans comparison matrix (Settings → Plan feature×plan table) — see PR feat/177-178
+178. Platform AI limits as USD spend credits (`aiSpendCentsPerMonth`) — see PR feat/177-178
+179. **Epic:** AgencyOS console platform (Cloudflare substrate) — children **180**–**193**
+180. AgencyOS vision freeze (PRD / concepts / roadmap + ADRs 007–008)
+181. Client + Project + capability profile APIs
+182. Platform console app shell + IA
+183. Move operator plans / usage / keys into console
+184. Restrict product Shell org list to memberships
+185. Project link file + token
+186. Compose generator from meta + capabilities
+187. Gateway upstream registry (local | platform)
+188. Internal CF deploy service + console Deploy UI
+189. Shared vs dedicated builtin pools by plan
+190. Capability kit packages + `init` sync
+191. Rename wave A–B (AgencyOS brand, packages, CLI) — after **153**
+192. Rename wave C–E (env, headers, collections) — after **153**
+193. Unblock portfolio MVPs under project model
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**. `in-progress/` — _(empty)_
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**, **179**–**193**. `in-progress/` — _(empty)_ (177/178 land via separate PR).
+
+**AgencyOS platform (epic 179):** **180** → **181** → **182**–**184** → **185**–**187** → **188**–**189** → **190** → **191**–**192** (after **153**) → **193**. Plan: [agencyos-platform-restructure.md](../docs/agencyos-platform-restructure.md). ADRs: [007](../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../docs/adr/008-client-project-tenant-capability.md). Portfolio MVPs **88**–**92**, **162**–**172** are **blocked** until **193** (prefer Phase 2+ of epic **179**).
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
@@ -207,7 +226,7 @@ Agents must never promote tickets to `done/` themselves.
 
 **Deploy order:** **53 → 54 → 55 → 56 → 57 → 58 → 59 → 62 → 63 → 64** (done through **64**); **60** / **61** / **67**–**69** done; finish files durability via **65** after enabling R2.
 
-**Portfolio platform capabilities:** **71**–**87** done (reconciled in **93**). Product MVPs next: **88 → 89 → 90 → 91 → 92 → 162** (PMAP). Batch 2 horizontal/enterprise MVPs: **163 → 172 → 167 → 170 → 166 → 171 → 164 → 169 → 165 → 168** (see [portfolio-briefs-batch-2.md](../portfolio/portfolio-briefs-batch-2.md)). Builtin operator UIs: **96 → 97 → 98 → 99**. Source: [`.project/portfolio/portfolio-briefs.md`](../portfolio/portfolio-briefs.md). Do not start build tickets until the user explicitly asks.
+**Portfolio platform capabilities:** **71**–**87** done (reconciled in **93**). Product MVPs **88 → 89 → 90 → 91 → 92 → 162** (PMAP) then batch 2 **163 → 172 → …** — **blocked on epic 179 / ticket 193** (AgencyOS project model). See [portfolio-briefs-batch-2.md](../portfolio/portfolio-briefs-batch-2.md), [portfolio-briefs.md](../portfolio/portfolio-briefs.md). Do not start build tickets until the user explicitly asks.
 
 **Runtime policy:** Node ≥ 24 for pnpm tooling; `pnpm install` for the monorepo; `bun run` / `bun` for all TS/JS services (never Node as a service runtime).
 

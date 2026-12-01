@@ -4,8 +4,9 @@ This repository is the **AgentOS** experiment. Coding agents must follow project
 
 ## Required reading
 
-1. [`.project/docs/concepts.md`](.project/docs/concepts.md) — extension vs service vs packages
+1. [`.project/docs/concepts.md`](.project/docs/concepts.md) — extension vs service vs packages; client/project/tenant (AgencyOS)
 2. [`.project/docs/architecture.md`](.project/docs/architecture.md)
+   2b. Platform direction: [agencyos-platform-restructure.md](.project/docs/agencyos-platform-restructure.md), ADR [007](.project/docs/adr/007-platform-console-cloudflare-substrate.md), ADR [008](.project/docs/adr/008-client-project-tenant-capability.md) (epic **179**)
 3. Skills:
    - [`.agents/skills/agentos-architecture/SKILL.md`](.agents/skills/agentos-architecture/SKILL.md)
    - [`.agents/skills/agentos-ticket-planner/SKILL.md`](.agents/skills/agentos-ticket-planner/SKILL.md)
