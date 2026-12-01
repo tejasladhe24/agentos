@@ -1,10 +1,15 @@
 /**
- * Org + operator usage HTTP surface (ticket 125).
+ * Org + operator usage HTTP surface (tickets 125 / 178).
  */
 
 import { createDbPlansStore } from '@agentos/core/plans';
 
-import { METER_AI_ORG_TOKENS, METER_AI_PLATFORM_TOKENS } from './constants';
+import {
+  METER_AI_ORG_SPEND_CENTS,
+  METER_AI_ORG_TOKENS,
+  METER_AI_PLATFORM_SPEND_CENTS,
+  METER_AI_PLATFORM_TOKENS,
+} from './constants';
 import {
   getOrgUsage,
   usagePeriodUtc,
@@ -34,10 +39,21 @@ function csvEscape(value: string): string {
 }
 
 function summarize(rows: UsageCounter[]) {
-  const platform =
+  const platformTokens =
     rows.find((r) => r.meter === METER_AI_PLATFORM_TOKENS)?.value ?? 0;
-  const org = rows.find((r) => r.meter === METER_AI_ORG_TOKENS)?.value ?? 0;
-  return { platformTokens: platform, orgTokens: org, meters: rows };
+  const orgTokens =
+    rows.find((r) => r.meter === METER_AI_ORG_TOKENS)?.value ?? 0;
+  const platformSpendCents =
+    rows.find((r) => r.meter === METER_AI_PLATFORM_SPEND_CENTS)?.value ?? 0;
+  const orgSpendCents =
+    rows.find((r) => r.meter === METER_AI_ORG_SPEND_CENTS)?.value ?? 0;
+  return {
+    platformTokens,
+    orgTokens,
+    platformSpendCents,
+    orgSpendCents,
+    meters: rows,
+  };
 }
 
 /**
@@ -68,7 +84,7 @@ export async function handleUsageRoutes(
       const plan = assignment
         ? await plans.getPlan(assignment.planId)
         : undefined;
-      limit = plan?.limits.aiTokensPerMonth;
+      limit = plan?.limits.aiSpendCentsPerMonth;
     } catch {
       // ignore
     }
@@ -95,7 +111,7 @@ export async function handleUsageRoutes(
         return {
           orgId: a.orgId,
           planId: a.planId,
-          limit: plan?.limits.aiTokensPerMonth ?? null,
+          limit: plan?.limits.aiSpendCentsPerMonth ?? null,
           ...summarize(rows),
         };
       }),
@@ -114,7 +130,7 @@ export async function handleUsageRoutes(
     const plans = createDbPlansStore();
     const assignments = await plans.listOrgPlans();
     const lines = [
-      'orgId,planId,period,platformTokens,orgTokens,aiTokensPerMonth',
+      'orgId,planId,period,platformSpendCents,orgSpendCents,platformTokens,orgTokens,aiSpendCentsPerMonth',
     ];
     for (const a of assignments) {
       const rows = await getOrgUsage(ctx.counters, a.orgId, period);
@@ -125,10 +141,12 @@ export async function handleUsageRoutes(
           csvEscape(a.orgId),
           csvEscape(a.planId),
           csvEscape(period),
+          String(summary.platformSpendCents),
+          String(summary.orgSpendCents),
           String(summary.platformTokens),
           String(summary.orgTokens),
-          plan?.limits.aiTokensPerMonth != null
-            ? String(plan.limits.aiTokensPerMonth)
+          plan?.limits.aiSpendCentsPerMonth != null
+            ? String(plan.limits.aiSpendCentsPerMonth)
             : '',
         ].join(','),
       );

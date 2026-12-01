@@ -6,15 +6,17 @@ payment provider) in core.
 
 ## What is metered
 
-| Meter                    | When counted                              | Limited by plan field |
-| ------------------------ | ----------------------------------------- | --------------------- |
-| `ai.platform.tokens`     | Platform AI calls (not BYOK)              | `aiTokensPerMonth`    |
-| `ai.org.tokens`          | Org BYOK AI (visible only)                | —                     |
-| `email.platform`         | Platform email sends                      | `emailPerMonth`       |
-| `email.org`              | Org BYOK email                            | —                     |
-| `sms.platform`           | Platform SMS                              | `smsPerMonth`         |
-| `sms.org`                | Org BYOK SMS                              | —                     |
-| `storage.platform.bytes` | Bytes written to the platform files mount | `storageBytes` (124)  |
+| Meter                     | When counted                              | Limited by plan field     |
+| ------------------------- | ----------------------------------------- | ------------------------- |
+| `ai.platform.spend_cents` | Platform AI $ at model list rates         | `aiSpendCentsPerMonth`    |
+| `ai.platform.tokens`      | Platform AI token count (observability)   | — (gated via spend cents) |
+| `ai.org.spend_cents`      | Org BYOK AI $ (visible only)              | —                         |
+| `ai.org.tokens`           | Org BYOK AI tokens (visible only)         | —                         |
+| `email.platform`          | Platform email sends                      | `emailPerMonth`           |
+| `email.org`               | Org BYOK email                            | —                         |
+| `sms.platform`            | Platform SMS                              | `smsPerMonth`             |
+| `sms.org`                 | Org BYOK SMS                              | —                         |
+| `storage.platform.bytes`  | Bytes written to the platform files mount | `storageBytes` (124)      |
 
 Counters live in the tenant collection `usage_counters` (UTC month `YYYY-MM`).
 
@@ -29,9 +31,9 @@ Platform over-limit responses use:
 {
   "error": "usage_limit_reached",
   "message": "…",
-  "meter": "ai.platform.tokens",
-  "limit": 1000,
-  "used": 1000
+  "meter": "ai.platform.spend_cents",
+  "limit": 2000,
+  "used": 2000
 }
 ```
 

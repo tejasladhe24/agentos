@@ -37,3 +37,9 @@ export const METER_AI_PLATFORM_TOKENS = 'ai.platform.tokens';
 
 /** Org BYOK AI token meter (visible, not limited by the platform gate). */
 export const METER_AI_ORG_TOKENS = 'ai.org.tokens';
+
+/** Platform-key AI spend in USD cents (ticket 178). */
+export const METER_AI_PLATFORM_SPEND_CENTS = 'ai.platform.spend_cents';
+
+/** Org BYOK AI spend in USD cents (visible; not gated). */
+export const METER_AI_ORG_SPEND_CENTS = 'ai.org.spend_cents';

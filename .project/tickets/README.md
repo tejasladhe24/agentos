@@ -194,8 +194,8 @@ Agents must never promote tickets to `done/` themselves.
 174. Org full-text search (db-store FTS) — **done**
 175. Observability (OTEL traces + AI eval logs) — **done**
 176. Ticket reconciliation: promote covered in-progress → done — **done** (124, 125, 140, 150, 152, 161, 174, 175 → `done/`)
-177. Plans comparison matrix (Settings → Plan feature×plan table) — see PR feat/177-178
-178. Platform AI limits as USD spend credits (`aiSpendCentsPerMonth`) — see PR feat/177-178
+177. Plans comparison matrix (Settings → Plan feature×plan table)
+178. Platform AI limits as USD spend credits (`aiSpendCentsPerMonth`)
 179. **Epic:** AgencyOS console platform (Cloudflare substrate) — children **180**–**193**
 180. AgencyOS vision freeze (PRD / concepts / roadmap + ADRs 007–008)
 181. Client + Project + capability profile APIs
@@ -212,7 +212,7 @@ Agents must never promote tickets to `done/` themselves.
 192. Rename wave C–E (env, headers, collections) — after **153**
 193. Unblock portfolio MVPs under project model
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**, **179**–**193**. `in-progress/` — _(empty)_ (177/178 land via separate PR).
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**, **179**–**193**. `in-progress/` — **177**, **178**.
 
 **AgencyOS platform (epic 179):** **180** → **181** → **182**–**184** → **185**–**187** → **188**–**189** → **190** → **191**–**192** (after **153**) → **193**. Plan: [agencyos-platform-restructure.md](../docs/agencyos-platform-restructure.md). ADRs: [007](../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../docs/adr/008-client-project-tenant-capability.md). Portfolio MVPs **88**–**92**, **162**–**172** are **blocked** until **193** (prefer Phase 2+ of epic **179**).
 
