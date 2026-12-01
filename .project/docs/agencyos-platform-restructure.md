@@ -300,6 +300,8 @@ Order unchanged once Phases 2–4 are usable: TrustDesk → … → PMAP → bat
 | **187** | Gateway upstream registry (local \| platform)          | 3     |
 | **188** | Internal CF deploy service + console Deploy UI         | 4     |
 | **189** | Shared vs dedicated builtin pools by plan              | 4     |
+| **194** | Project environments (development / RC / production)   | 1–4   |
+| **195** | Environment deploy targets + promotion                 | 4     |
 | **190** | Capability kit packages + `init` sync                  | 5     |
 | **191** | Rename wave A–B (brand, packages, CLI)                 | 6     |
 | **192** | Rename wave C–E (env, headers, collections)            | 6     |
@@ -320,7 +322,7 @@ ADRs: [007-platform-console-cloudflare-substrate.md](./adr/007-platform-console-
 | Client vs org confusion           | ADR + glossary; UI labels                                           |
 | Multi-instance SSE/events         | Stay single-replica per project until cache-store invalidation      |
 
-**Non-goals (near term):** BYO Cloudflare account for PAYG; multi-region active-active; preview deploys per PR (add after Phase 4); Next.js host (**30**) before console stability.
+**Non-goals (near term):** BYO Cloudflare account for PAYG; multi-region active-active; **ephemeral per-PR preview envs** (after **194**/**195**); Next.js host (**30**) before console stability. Default project envs (**development** / **release-candidate** / **production**) are **in scope** via tickets **194**–**195**.
 
 ---
 

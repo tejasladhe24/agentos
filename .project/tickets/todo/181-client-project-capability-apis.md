@@ -18,10 +18,12 @@ Persist and expose **clients**, **projects**, and **capability profiles** withou
 2. APIs (system_admin; later client_admin scoped): CRUD client/project; get/set capabilities
 3. Migration path: existing deployments remain single-Shell; feature-flag or no-op when unused
 4. Tests for defaults (all optional on) and locked-core rejection
+5. Hook for **194**: project create should be ready to spawn default environments (implement in **194** if not inlined here)
 
 ## Out of scope
 
 - Console UI (**182**)
+- Full environment model (**194**) / promotion (**195**)
 - Compose / deploy (**186**–**188**)
 
 ## Done when

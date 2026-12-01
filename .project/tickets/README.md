@@ -211,10 +211,12 @@ Agents must never promote tickets to `done/` themselves.
 191. Rename wave A–B (AgencyOS brand, packages, CLI) — after **153**
 192. Rename wave C–E (env, headers, collections) — after **153**
 193. Unblock portfolio MVPs under project model
+194. Project environments (development / release-candidate / production defaults)
+195. Environment deploy targets + promotion (dev → RC → production)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**, **179**–**193**. `in-progress/` — **177**, **178**.
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**, **179**–**195**. `in-progress/` — **177**, **178**.
 
-**AgencyOS platform (epic 179):** **180** → **181** → **182**–**184** → **185**–**187** → **188**–**189** → **190** → **191**–**192** (after **153**) → **193**. Plan: [agencyos-platform-restructure.md](../docs/agencyos-platform-restructure.md). ADRs: [007](../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../docs/adr/008-client-project-tenant-capability.md). Portfolio MVPs **88**–**92**, **162**–**172** are **blocked** until **193** (prefer Phase 2+ of epic **179**).
+**AgencyOS platform (epic 179):** **180** → **181** (+ **194** env model) → **182**–**184** → **185**–**187** → **188**–**189** → **195** (promote) → **190** → **191**–**192** (after **153**) → **193**. Plan: [agencyos-platform-restructure.md](../docs/agencyos-platform-restructure.md). ADRs: [007](../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../docs/adr/008-client-project-tenant-capability.md). Portfolio MVPs **88**–**92**, **162**–**172** are **blocked** until **193** (prefer Phase 2+ of epic **179**).
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 

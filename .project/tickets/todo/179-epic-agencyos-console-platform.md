@@ -2,11 +2,12 @@
 
 **Status:** todo  
 **Plan:** [agencyos-platform-restructure.md](../../docs/agencyos-platform-restructure.md)  
-**ADRs:** [007](../../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../../docs/adr/008-client-project-tenant-capability.md)
+**ADRs:** [007](../../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../../docs/adr/008-client-project-tenant-capability.md)  
+**Children:** **180**–**195** (includes project environments **194**–**195**)
 
 ## Goal
 
-Evolve from a single-Shell AgentOS experiment into **AgencyOS Cloud**: a Vercel-like platform console (clients, projects, deploys, plans) with **Cloudflare as hidden substrate**, product workspace Shells for tenants, local Docker for FDEs, and platform-hosted builtins (shared or dedicated by plan).
+Evolve from a single-Shell AgentOS experiment into **AgencyOS Cloud**: a Vercel-like platform console (clients, projects, **environments**, deploys, plans) with **Cloudflare as hidden substrate**, product workspace Shells for tenants, local Docker for FDEs, and platform-hosted builtins (shared or dedicated by plan). Default envs per project: **development**, **release-candidate**, **production**.
 
 ## Children (ordered)
 
@@ -22,6 +23,8 @@ Evolve from a single-Shell AgentOS experiment into **AgencyOS Cloud**: a Vercel-
 | **187** | 3     | Gateway upstream registry (local \| platform)               |
 | **188** | 4     | Internal CF deploy service + console Deploy UI              |
 | **189** | 4     | Shared vs dedicated builtin pools by plan                   |
+| **194** | 1–4   | Project environments (development / RC / production)        |
+| **195** | 4     | Environment deploy targets + promotion                      |
 | **190** | 5     | Capability kit packages + `init` sync                       |
 | **191** | 6     | Rename wave A–B (brand, packages, CLI) — after **153**      |
 | **192** | 6     | Rename wave C–E (env, headers, collections) — after **153** |
