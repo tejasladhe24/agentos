@@ -1,6 +1,6 @@
 # AgencyOS platform restructure — audit & development plan
 
-**Status:** planning (vision doc; not yet ticketed as an epic)  
+**Status:** planning (epic [179](../tickets/todo/179-epic-agencyos-console-platform.md) ticketed; children 180–195 tracked in `.project/tickets/`)  
 **Date:** 2026-12-01  
 **Supersedes (product framing):** single-Shell AgentOS experiment in [prd.md](./prd.md) for the **cloud product** track. The extension framework goals remain; the **delivery model** changes.
 
