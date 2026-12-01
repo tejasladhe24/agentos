@@ -178,14 +178,18 @@ Ticket numbers below are **proposed** (start after current open set; adjust at r
 
 **Goal:** Data model and APIs without full UI rewrite.
 
-| Work                       | Notes                                                                                                             |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Client** entity          | Billing account; owns projects; plan attachment moves from “org-only” toward client (tenants inherit or allocate) |
-| **Project** entity         | `id`, clientId, repo binding, capability set, deploy status                                                       |
-| **Capability profile**     | Locked core + optional: `files`, `storage`, `ai`, `email`, `sms`, `otel`, `workflows`, `sandboxes`                |
-| Project create API         | Default: all optional capabilities **on**                                                                         |
-| Migrate plans              | Keep org limits for tenants; client-level plan for shared quotas (design in ADR)                                  |
-| Keep current Shell working | Feature-flag; no big-bang cutover                                                                                 |
+| Work                          | Notes                                                                                                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Client** entity             | Billing account; owns projects; plan attachment moves from “org-only” toward client (tenants inherit or allocate)                                                                                                              |
+| **Project** entity            | `id`, clientId, repo binding, capability set, deploy status                                                                                                                                                                    |
+| **Capability profile**        | Locked core + optional: `files`, `storage`, `ai`, `email`, `sms`, `otel`, `workflows`, `sandboxes`                                                                                                                             |
+| Project create API            | Default: all optional capabilities **on**                                                                                                                                                                                      |
+| Migrate plans                 | Keep org limits for tenants; client-level plan for shared quotas (design in ADR)                                                                                                                                               |
+| Keep current Shell working    | Feature-flag; no big-bang cutover                                                                                                                                                                                              |
+| **Platform data plane**       | Platform control-plane records (clients, projects, environments) live on **db-store** (Postgres). Not shared with customer data.                                                                                               |
+| **BYO project database**      | Each project brings its own Postgres connection string at create (`databaseUrl`). Stored encrypted in the platform vault; API returns only `connectionRef` + `hostHint`. Turso/libSQL unsupported (db-store is Postgres-only). |
+| **Environment DB override**   | An environment may set its own `databaseUrl` (for example, a separate production DB). Otherwise it inherits the project database.                                                                                              |
+| **Shared files/storage pool** | Files and storage share one platform pool, partitioned by `clientId`. Relational project data is never pooled.                                                                                                                 |
 
 **Exit:** APIs + db-store/auth tables (or collections) for client/project; tests; no CF automation yet.
 

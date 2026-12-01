@@ -45,6 +45,11 @@ export const BUILTIN_SERVERS: readonly BuiltinServer[] = [
     entry: './builtins/plans/api/server.ts',
     port: 6123,
   },
+  {
+    name: 'platform',
+    entry: './builtins/platform/api/server.ts',
+    port: 6124,
+  },
 ] as const;
 
 /** 256-bit random hex secret for service-to-service auth within one stack. */

@@ -39,7 +39,13 @@ See [agencyos-platform-restructure.md](../agencyos-platform-restructure.md).
    - Local: full stack via Compose (or hybrid hot-reload) — no platform bill.
    - Cloud: builtins → platform (plan limits); project APIs/services → that project’s deploy.
 
-6. **Portable core remains**
+6. **Data plane split**
+   - **Platform control plane** (clients, projects, environments, connection vault) runs on **db-store** (Postgres). It is platform-owned and never holds customer data.
+   - **Project relational data** uses a **BYO Postgres** connection string that the client supplies at project init. We never pool customer relational DBs. Connection strings are encrypted at rest and never returned by the API.
+   - **Files and storage** use a **shared platform pool** partitioned by `clientId`. This is the only shared data pool for clients.
+   - Turso/libSQL is out of scope because db-store is Postgres-only.
+
+7. **Portable core remains**
    - Image + host-agnostic gateway stay the runtime contract.
    - Other clouds (`deploy/gcp`, `deploy/k8s`) stay valid adapters; Cloudflare is the **default operated** substrate, not a hard lock-in of `@agentos/core`.
 

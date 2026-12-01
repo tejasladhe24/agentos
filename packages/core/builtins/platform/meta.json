@@ -1,0 +1,7 @@
+{
+  "name": "Platform",
+  "api": {
+    "language": "bun",
+    "port": 6124
+  }
+}

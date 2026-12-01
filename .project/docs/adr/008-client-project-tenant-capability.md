@@ -50,6 +50,20 @@ A solo internal tool may be **one client → one project → one tenant**; the m
 - **Tenant / org limits** — may still use today’s plan limits (seats, storage, `aiSpendCentsPerMonth`) as allocations under the client.
 - Exact inheritance rules are implemented in ticket **181**; this ADR only requires the split to exist conceptually.
 
+### Database model
+
+| Data                                            | Where it lives                                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Platform records (client, project, environment) | Platform **db-store** (`agentos_clients`, `agentos_projects`, `agentos_project_environments`)                    |
+| Project relational data                         | **BYO Postgres** from `databaseUrl` at project create (`agentos_project_connections` holds the encrypted record) |
+| Environment database                            | Inherits the project DB unless the environment sets its own `databaseUrl`                                        |
+| Files and storage                               | **Shared platform pool**, partitioned by `clientId`                                                              |
+
+- The connection string is encrypted with AES-256-GCM using `AGENT_OS_PLATFORM_SECRETS_KEY`. Without that key, project creation fails closed (`503 vault_unavailable`).
+- API responses expose only `database: { configured, connectionRef, hostHint }`. The URL is never echoed, including in errors.
+- Only Postgres schemes are accepted (`postgres://`, `postgresql://`).
+- Runtime wiring from `connectionRef` to per-project db-store and auth instances is tracked in tickets **187** and **188**. This ADR does not decide it.
+
 ### Product Shell vs console
 
 - Product Shell session `orgs` list = **memberships** (and operator enter-org only from console).
