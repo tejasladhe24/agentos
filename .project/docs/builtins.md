@@ -247,8 +247,20 @@ Audit: `auth.impersonation.start` / `auth.impersonation.stop` (actor email, targ
 | `documents_data_gin` (`GIN` / `jsonb_path_ops`)                        | Containment-style lookups on `data`   |
 | `documents_expiry_at_expr` `(collection, org_id, (data->>'expiryAt'))` | VendorGate / expiry-style range scans |
 | `documents_created_at_meta` `(collection, org_id, created_at DESC)`    | Recent-first lists                    |
+| `documents_search_vector_gin` (`GIN` on `search_vector`)               | Full-text search (ticket **174**)     |
 
 Extra expression indexes for app-specific paths (e.g. `data->>'transactedAt'`) can be added in ops without changing the HTTP API — keep the single `documents` table ([ADR 004](./adr/004-db-store-sole-sql-owner.md)).
+
+### db-store full-text search (ticket 174)
+
+`POST /search` with body `{ q, collections: string[], limit?, offset? }` runs **Postgres FTS** over tenant documents for the active org (session or `X-AgentOS-Org-Id`).
+
+- `search_vector` is a **generated** `tsvector` from JSON **string** values (`jsonb_to_tsvector`).
+- Query uses `plainto_tsquery` (safe user input) + `ts_rank` ordering.
+- **Platform collections** (audit, hitl, …) are rejected — search is for product/tenant data.
+- Kit: `import { search } from '@agentos/core/api/search'`.
+
+This is **not** vector similarity (use `vector-store`) and **not** Shell Cmd+K / Settings fuzzy search. See [cookbook/org-search.md](./cookbook/org-search.md).
 
 ### db-store bulk insert + retention (ticket 84)
 

@@ -26,6 +26,7 @@ import {
   pruneCollection,
   setRetentionPolicy,
 } from './retention';
+import { parseSearchInput, searchDocuments } from './search';
 import { deleteSubject, parseSubjectDeleteInput } from './subject-deletion';
 
 function json(data: unknown, init: ResponseInit = {}): Response {
@@ -127,6 +128,26 @@ export async function handleDbStoreRequest(
     try {
       const input = parseSubjectDeleteInput(body);
       const result = await deleteSubject(ctx, org.orgId, input);
+      return json(result);
+    } catch (error) {
+      if (error instanceof CollectionError) {
+        return json({ error: error.message }, { status: error.status });
+      }
+      throw error;
+    }
+  }
+
+  // Ticket 174: org full-text search across tenant collections.
+  if (method === 'POST' && path === '/search') {
+    const org = await resolveTenantOrgForRequest(request);
+    if (!org.ok) {
+      return json({ error: org.error }, { status: org.status });
+    }
+    await setRequestOrgId(ctx, org.orgId);
+    const body = (await readJsonBody(request)) ?? {};
+    try {
+      const input = parseSearchInput(body);
+      const result = await searchDocuments(ctx, input, org.orgId);
       return json(result);
     } catch (error) {
       if (error instanceof CollectionError) {

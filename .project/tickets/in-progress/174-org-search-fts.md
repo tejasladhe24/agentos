@@ -1,6 +1,6 @@
 # 174 — Org full-text search (db-store FTS)
 
-**Status:** todo
+**Status:** in-progress
 
 ## Goal
 
@@ -29,9 +29,9 @@ Give every product a **platform full-text search** over org-scoped db-store docu
 
 ## Done when
 
-- [ ] FTS index + search API + kit
-- [ ] Org isolation proven
-- [ ] Docs + `bun run ci`
+- [x] FTS index + search API + kit
+- [x] Org isolation proven
+- [x] Docs + `bun run ci`
 
 ## Verify
 

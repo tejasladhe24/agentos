@@ -13,6 +13,7 @@ Framework package. Parent exports:
 | `@agentos/core/api/env`           | App / Bun APIs      | `platformKeys` + naming helpers (`AGENT_OS_GLOBAL_*`)                             |
 | `@agentos/core/api/auth`          | API routes          | Session + RBAC (Better Auth)                                                      |
 | `@agentos/core/api/store`         | API routes          | `dbStore`, `cacheStore` clients                                                   |
+| `@agentos/core/api/search`        | API routes          | Org full-text search over db-store (`search`) — ticket **174**                    |
 | `@agentos/core/api/vector-store`  | API routes          | Org-scoped embedding upsert / similarity query (pgvector)                         |
 | `@agentos/core/api/secrets`       | API routes          | Env + per-org vault (`listSecrets` / `getSecret` / `putSecret` / `deleteSecret`)  |
 | `@agentos/core/api/files`         | API routes          | Blob put/get/list/move/delete (`putBlob` / `listBlobs` / `moveBlob` / …)          |
