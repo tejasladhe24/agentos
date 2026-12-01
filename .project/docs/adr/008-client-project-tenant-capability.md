@@ -14,15 +14,15 @@ The AgencyOS console needs a clear hierarchy so agencies (our customers) can hos
 
 ### Vocabulary
 
-| Term                  | Meaning                                                                                            | Maps from today                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| **Platform operator** | Us — runs AgencyOS Cloud / CF substrate                                                            | `system_admin`                                                |
-| **Client**            | Company with a console account (agency / ISV) — billing, projects, plan tier                       | _New_ (billing account)                                       |
-| **Project**           | Deployable unit: app + `extensions/` + `services/`, capability profile, deploys                    | _New_ (not today’s single `CONSUMER_PATH` image)              |
-| **Tenant**            | Client’s end customer — members, data, org SSO                                                     | Today’s **org** (`organizations` / `org_id`)                  |
-| **Capability**        | Optional platform module enabled on a project (`files`, `ai`, `email`, `sms`, `otel`, …)           | Partial overlap with plan `extensions` + future package split |
-| **Environment**       | Deploy/runtime slice of a project; defaults **development**, **release-candidate**, **production** | Tickets **194**–**195** — not a tenant org                    |
-| **Locked core**       | Never disable: auth, db-store, gateway/shell glue, minimum events/audit                            | Today’s locked builtins subset                                |
+| Term                  | Meaning                                                                                                                    | Maps from today                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **Platform operator** | Us — runs AgencyOS Cloud / CF substrate                                                                                    | `system_admin`                                                |
+| **Client**            | Company with a console account (agency / ISV) — billing, projects, plan tier                                               | _New_ (billing account)                                       |
+| **Project**           | Deployable unit: app + `extensions/` + `services/`, capability profile, deploys                                            | _New_ (not today’s single `CONSUMER_PATH` image)              |
+| **Tenant**            | Client’s end customer — members, data, org SSO                                                                             | Today’s **org** (`organizations` / `org_id`)                  |
+| **Capability**        | Optional platform module enabled on a project (`files`, `storage`, `ai`, `email`, `sms`, `otel`, `workflows`, `sandboxes`) | Partial overlap with plan `extensions` + future package split |
+| **Environment**       | Deploy/runtime slice of a project; defaults **development**, **release-candidate**, **production**                         | Tickets **194**–**195** — not a tenant org                    |
+| **Locked core**       | Never disable: auth, db-store, gateway/shell glue, minimum events/audit                                                    | Today’s locked builtins subset                                |
 
 ### Hierarchy
 

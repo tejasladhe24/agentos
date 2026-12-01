@@ -196,7 +196,7 @@ Agents must never promote tickets to `done/` themselves.
 176. Ticket reconciliation: promote covered in-progress → done — **done** (124, 125, 140, 150, 152, 161, 174, 175 → `done/`)
 177. Plans comparison matrix (Settings → Plan feature×plan table)
 178. Platform AI limits as USD spend credits (`aiSpendCentsPerMonth`)
-179. **Epic:** AgencyOS console platform (Cloudflare substrate) — children **180**–**193**
+179. **Epic:** AgencyOS console platform (Cloudflare substrate) — children **180**–**198**
 180. AgencyOS vision freeze (PRD / concepts / roadmap + ADRs 007–008)
 181. Client + Project + capability profile APIs
 182. Platform console app shell + IA
@@ -213,10 +213,13 @@ Agents must never promote tickets to `done/` themselves.
 193. Unblock portfolio MVPs under project model
 194. Project environments (development / release-candidate / production defaults)
 195. Environment deploy targets + promotion (dev → RC → production)
+196. Per-branch preview deployments & static free branch domains (dynamic URL per deploy + optional static branch alias)
+197. Console observability (logs, traces, and analytics views)
+198. Sandboxes capability & runtime (Cloudflare Sandbox + local Docker)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**, **179**–**195**. `in-progress/` — **177**, **178**.
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**, **179**–**198**. `in-progress/` — **177**, **178**.
 
-**AgencyOS platform (epic 179):** **180** → **181** (+ **194** env model) → **182**–**184** → **185**–**187** → **188**–**189** → **195** (promote) → **190** → **191**–**192** (after **153**) → **193**. Plan: [agencyos-platform-restructure.md](../docs/agencyos-platform-restructure.md). ADRs: [007](../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../docs/adr/008-client-project-tenant-capability.md). Portfolio MVPs **88**–**92**, **162**–**172** are **blocked** until **193** (prefer Phase 2+ of epic **179**).
+**AgencyOS platform (epic 179):** **180** → **181** (+ **194** env model) → **182**–**184** → **185**–**187** → **188**–**189** → **195** (promote) → **196** (branch previews + static branch domains) → **197** (console observability) → **198** (sandboxes) → **190** → **191**–**192** (after **153**) → **193**. Plan: [agencyos-platform-restructure.md](../docs/agencyos-platform-restructure.md). ADRs: [007](../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../docs/adr/008-client-project-tenant-capability.md), [009](../docs/adr/009-sandboxes-capability-cloudflare-substrate.md). Portfolio MVPs **88**–**92**, **162**–**172** are **blocked** until **193** (prefer Phase 2+ of epic **179**).
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
