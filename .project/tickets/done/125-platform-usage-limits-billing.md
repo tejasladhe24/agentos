@@ -1,6 +1,6 @@
 # 125 — Usage metering, limits, and billing hooks for platform keys
 
-**Status:** todo
+**Status:** done
 
 ## Goal
 

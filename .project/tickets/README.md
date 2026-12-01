@@ -141,8 +141,8 @@ Agents must never promote tickets to `done/` themselves.
 121. Tenancy: operators, org admins, `orgs` single|multi, domain join requests — **done**
 122. Ticket reconciliation: promote covered in-progress → done — **done** (94–114 → `done/`)
 123. Per-org SSO connections — **done**
-124. Per-org plans and feature toggles
-125. Usage metering, limits, and billing hooks for platform keys
+124. Per-org plans and feature toggles — **done**
+125. Usage metering, limits, and billing hooks for platform keys — **done**
 126. (Later) Per-org white-label
 127. Settings UI: Field-based layout for Files, AI, Email, and SMS — **done**
 128. Role-scoped Activity Bar, per-user email sender, and Organization/Roles/Members tables — **done**
@@ -157,7 +157,7 @@ Agents must never promote tickets to `done/` themselves.
 137. Right-side sheet panel UI contribution entrypoint (`ui/right-sheet`) — **done**
 138. Notifications extension right-sheet UI (`/recent` inbox) — **done**
 139. Extension error & warning reporting to Notifications API (`/recent`) — **done**
-140. Durable functions runtime (approval-gated, event-driven) on db-store
+140. Durable functions runtime (approval-gated, event-driven) on db-store — **done**
 141. Events builtin: auth, org scope, and hardened routes (security prerequisite for 142) — **done**
 142. Extension UI event bus (Shell-brokered pub/sub; replaces direct cross-extension wiring) — **done**
 143. Replace `BroadcastChannel` hooks with bus-backed shared state — **done**
@@ -167,9 +167,9 @@ Agents must never promote tickets to `done/` themselves.
 147. Auth: email verification for email/password sign-up — **done**
 148. Storage: remove SQLite defaults and use Postgres only — **done**
 149. Deployed email/SMS: forward provider env to the container and fail closed without a provider — **done**
-150. Auth: put every new account in an organization (invite email + default org on sign-up)
+150. Auth: put every new account in an organization (invite email + default org on sign-up) — **done**
 151. Ticket reconciliation: promote covered in-progress → done — **done** (136–139, 141–149 → `done/`)
-152. Wait for backend readiness on boot
+152. Wait for backend readiness on boot — **done**
 153. Platform versioning and release rules (v0.1 baseline)
 154. **Epic:** Canonical RBAC, permission groups, and impersonation — **done** (reconciled in **173**)
 155. Fixed system/org roles (`system_admin`, `org_admin`, `org_member`) — **done**
@@ -178,7 +178,7 @@ Agents must never promote tickets to `done/` themselves.
 158. Permission policy editor + `<Can>` UI boundary — **done**
 159. Permission API enforcement pass — **done**
 160. User impersonation (`system_admin` any user; `org_admin` same-org members only) — **done**
-161. Chore: Secrets page centered max-width layout (match Approvals)
+161. Chore: Secrets page centered max-width layout (match Approvals) — **done**
 162. PMAP MVP (`examples/pmap`) — AI-native partner marketing automation
 163. ModelRouter MVP (`examples/modelrouter`) — multi-provider LLM router
 164. StudioOS MVP (`examples/studioos`) — AI content (image+) generator + CMS
@@ -191,16 +191,19 @@ Agents must never promote tickets to `done/` themselves.
 171. InsightOS MVP (`examples/insightos`) — AI BI / analytics
 172. KnowledgeOS MVP (`examples/knowledgeos`) — KMS
 173. Ticket reconciliation: promote covered in-progress → done — **done** (121, 123, 154–160 → `done/`)
+174. Org full-text search (db-store FTS) — **done**
+175. Observability (OTEL traces + AI eval logs) — **done**
+176. Ticket reconciliation: promote covered in-progress → done — **done** (124, 125, 140, 150, 152, 161, 174, 175 → `done/`)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **124**–**126**, **140**, **153**, **162**–**172**. `in-progress/` — **150**, **152**, **161**
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**. `in-progress/` — _(empty)_
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 
 **BYOK + storage mounts:** **103**–**114** done (reconciled in **122**). Later: **115**–**118**. Follow-ups: **119** (streaming uploads), **120** (UploadThing index listing).
 
-**Delivery types / tenancy:** **121** / **123** done (reconciled in **173**). Next: **124** (plans) → **125** (usage limits). **126** later. Product MVPs **88**–**92** declare tenancy and prefer **121**.
+**Delivery types / tenancy:** **121** / **123** / **124** / **125** done (reconciled in **173** / **176**). **126** later. Product MVPs **88**–**92** declare tenancy and prefer **121**.
 
-**Canonical RBAC (epic 154):** **155** → **156** → **157** → **158** / **159** → **160** — **done** (reconciled in **173**). Roles: `system_admin`, `org_admin`, `org_member`. **124**–**126** should assume fixed roles + permission groups (not portfolio roles).
+**Canonical RBAC (epic 154):** **155** → **156** → **157** → **158** / **159** → **160** — **done** (reconciled in **173**). Roles: `system_admin`, `org_admin`, `org_member`. **126** should assume fixed roles + permission groups (not portfolio roles).
 
 **Deploy order:** **53 → 54 → 55 → 56 → 57 → 58 → 59 → 62 → 63 → 64** (done through **64**); **60** / **61** / **67**–**69** done; finish files durability via **65** after enabling R2.
 

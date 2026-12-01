@@ -1,6 +1,6 @@
 # 150 — Auth: put every new account in an organization (invite or default org)
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 

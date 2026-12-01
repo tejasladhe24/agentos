@@ -1,6 +1,6 @@
 # 161 — Chore: Secrets page centered max-width layout
 
-**Status:** in-progress
+**Status:** done
 
 ## Goal
 
