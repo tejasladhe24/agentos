@@ -54,5 +54,6 @@ See [agencyos-platform-restructure.md](../agencyos-platform-restructure.md).
 
 - BYO Cloudflare/AWS account for PAYG clients.
 - Multi-region active-active.
-- Preview deploys per PR (after deploy MVP).
 - Showing Cloudflare branding in the console.
+
+Note: Per-branch preview deployments (immutable dynamic URLs per deploy + optional free static platform subdomains bound to a branch) are **in scope** via ticket **196**, routed via wildcard DNS + edge Worker routing on our hidden CF substrate.

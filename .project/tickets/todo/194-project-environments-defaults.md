@@ -29,7 +29,7 @@ Clients may add more later; these three are the platform default.
 
 ## Out of scope
 
-- Per-PR ephemeral preview envs (follow-up after this)
+- Per-branch preview deploys & static free branch domains (handled in **196**)
 - Branch → env auto-rules beyond a simple documented convention (e.g. `main` → RC, tags → prod) — may land in **195**
 
 ## Done when

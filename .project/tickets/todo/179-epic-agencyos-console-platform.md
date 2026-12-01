@@ -2,8 +2,8 @@
 
 **Status:** todo  
 **Plan:** [agencyos-platform-restructure.md](../../docs/agencyos-platform-restructure.md)  
-**ADRs:** [007](../../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../../docs/adr/008-client-project-tenant-capability.md)  
-**Children:** **180**–**195** (includes project environments **194**–**195**)
+**ADRs:** [007](../../docs/adr/007-platform-console-cloudflare-substrate.md), [008](../../docs/adr/008-client-project-tenant-capability.md), [009](../../docs/adr/009-sandboxes-capability-cloudflare-substrate.md)  
+**Children:** **180**–**198** (includes project environments **194**–**195**, branch previews + static domains **196**, console observability **197**, and sandboxes **198**)
 
 ## Goal
 
@@ -25,6 +25,9 @@ Evolve from a single-Shell AgentOS experiment into **AgencyOS Cloud**: a Vercel-
 | **189** | 4     | Shared vs dedicated builtin pools by plan                   |
 | **194** | 1–4   | Project environments (development / RC / production)        |
 | **195** | 4     | Environment deploy targets + promotion                      |
+| **196** | 4     | Per-branch preview deployments & static free branch domains |
+| **197** | 4     | Console observability (logs, traces, analytics)             |
+| **198** | 4     | Sandboxes capability & runtime (CF Sandbox + Docker)        |
 | **190** | 5     | Capability kit packages + `init` sync                       |
 | **191** | 6     | Rename wave A–B (brand, packages, CLI) — after **153**      |
 | **192** | 6     | Rename wave C–E (env, headers, collections) — after **153** |

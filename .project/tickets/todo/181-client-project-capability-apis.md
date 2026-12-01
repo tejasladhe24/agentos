@@ -14,7 +14,7 @@ Persist and expose **clients**, **projects**, and **capability profiles** withou
 1. Data model (db-store platform and/or auth DB — choose in implement; document in ticket as-built)
    - Client: id, name, planTier, createdAt
    - Project: id, clientId, name, capabilities[], link metadata, createdAt
-   - Capability set: locked core implicit; optional flags default **on**
+   - Capability set: locked core implicit (`auth`, `db-store`, gateway/shell glue, minimum events/audit); optional flags default **on**: `files`, `storage`, `ai`, `email`, `sms`, `otel`, `workflows`, `sandboxes`
 2. APIs (system_admin; later client_admin scoped): CRUD client/project; get/set capabilities
 3. Migration path: existing deployments remain single-Shell; feature-flag or no-op when unused
 4. Tests for defaults (all optional on) and locked-core rejection

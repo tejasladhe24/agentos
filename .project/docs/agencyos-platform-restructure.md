@@ -182,7 +182,7 @@ Ticket numbers below are **proposed** (start after current open set; adjust at r
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | **Client** entity          | Billing account; owns projects; plan attachment moves from “org-only” toward client (tenants inherit or allocate) |
 | **Project** entity         | `id`, clientId, repo binding, capability set, deploy status                                                       |
-| **Capability profile**     | Locked core + optional: `files`, `ai`, `email`, `sms`, `otel`, …                                                  |
+| **Capability profile**     | Locked core + optional: `files`, `storage`, `ai`, `email`, `sms`, `otel`, `workflows`, `sandboxes`                |
 | Project create API         | Default: all optional capabilities **on**                                                                         |
 | Migrate plans              | Keep org limits for tenants; client-level plan for shared quotas (design in ADR)                                  |
 | Keep current Shell working | Feature-flag; no big-bang cutover                                                                                 |
@@ -302,12 +302,15 @@ Order unchanged once Phases 2–4 are usable: TrustDesk → … → PMAP → bat
 | **189** | Shared vs dedicated builtin pools by plan              | 4     |
 | **194** | Project environments (development / RC / production)   | 1–4   |
 | **195** | Environment deploy targets + promotion                 | 4     |
+| **196** | Per-branch previews & static free branch domains       | 4     |
+| **197** | Console observability (logs, traces, analytics)        | 4     |
+| **198** | Sandboxes capability & runtime (CF Sandbox + Docker)   | 4     |
 | **190** | Capability kit packages + `init` sync                  | 5     |
 | **191** | Rename wave A–B (brand, packages, CLI)                 | 6     |
 | **192** | Rename wave C–E (env, headers, collections)            | 6     |
 | **193** | Unblock portfolio MVPs under project model             | 7     |
 
-ADRs: [007-platform-console-cloudflare-substrate.md](./adr/007-platform-console-cloudflare-substrate.md), [008-client-project-tenant-capability.md](./adr/008-client-project-tenant-capability.md).
+ADRs: [007-platform-console-cloudflare-substrate.md](./adr/007-platform-console-cloudflare-substrate.md), [008-client-project-tenant-capability.md](./adr/008-client-project-tenant-capability.md), [009-sandboxes-capability-cloudflare-substrate.md](./adr/009-sandboxes-capability-cloudflare-substrate.md).
 
 ---
 
@@ -322,7 +325,7 @@ ADRs: [007-platform-console-cloudflare-substrate.md](./adr/007-platform-console-
 | Client vs org confusion           | ADR + glossary; UI labels                                           |
 | Multi-instance SSE/events         | Stay single-replica per project until cache-store invalidation      |
 
-**Non-goals (near term):** BYO Cloudflare account for PAYG; multi-region active-active; **ephemeral per-PR preview envs** (after **194**/**195**); Next.js host (**30**) before console stability. Default project envs (**development** / **release-candidate** / **production**) are **in scope** via tickets **194**–**195**.
+**Non-goals (near term):** BYO Cloudflare account for PAYG; multi-region active-active; Next.js host (**30**) before console stability. Default project envs (**development** / **release-candidate** / **production**) are **in scope** via tickets **194**–**195**, and per-branch preview deploys (dynamic deployment URLs + optional static free platform subdomains bound to a branch) are **in scope** via ticket **196**.
 
 ---
 

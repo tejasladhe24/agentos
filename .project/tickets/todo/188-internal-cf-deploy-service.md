@@ -20,7 +20,7 @@ Clients deploy projects from the **console** (or `agentos deploy`). Platform cal
 ## Out of scope
 
 - Dedicated pools (**189**)
-- Preview deploys per PR
+- Per-branch preview deploys & static branch domains (**196**)
 
 ## Done when
 

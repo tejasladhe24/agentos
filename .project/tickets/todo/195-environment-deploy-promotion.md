@@ -24,7 +24,7 @@ Wire the Cloudflare deploy pipeline and upstream registry so each **environment*
 
 ## Out of scope
 
-- Ephemeral PR preview environments
+- Per-branch preview deployments & static branch domains (handled in **196**)
 - Multi-region active-active
 
 ## Done when
