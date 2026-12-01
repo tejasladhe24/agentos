@@ -22,7 +22,7 @@ import {
 type PlanLimits = {
   seats?: number;
   storageBytes?: number;
-  aiTokensPerMonth?: number;
+  aiSpendCentsPerMonth?: number;
   emailPerMonth?: number;
   smsPerMonth?: number;
 };
@@ -57,6 +57,20 @@ function parseOptionalNumber(raw: string): number | undefined {
   if (!trimmed) return undefined;
   const n = Number(trimmed);
   return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+/** Operator enters USD; store integer cents. */
+function parseOptionalUsdToCents(raw: string): number | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const n = Number(trimmed);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return Math.round(n * 100);
+}
+
+function formatUsdCents(cents: number | undefined): string {
+  if (typeof cents !== 'number' || cents <= 0) return '∞';
+  return `$${(cents / 100).toFixed(2)}`;
 }
 
 export function OperatorPlansSection() {
@@ -115,7 +129,7 @@ export function OperatorPlansSection() {
           limits: {
             seats: parseOptionalNumber(newSeats),
             storageBytes: parseOptionalNumber(newStorage),
-            aiTokensPerMonth: parseOptionalNumber(newAi),
+            aiSpendCentsPerMonth: parseOptionalUsdToCents(newAi),
           },
         }),
       },
@@ -202,7 +216,7 @@ export function OperatorPlansSection() {
                 {' · '}
                 Storage: {plan.limits.storageBytes ?? '∞'}
                 {' · '}
-                AI tokens/mo: {plan.limits.aiTokensPerMonth ?? '∞'}
+                AI spend/mo: {formatUsdCents(plan.limits.aiSpendCentsPerMonth)}
               </FieldDescription>
             </Field>
           ))}
@@ -245,15 +259,18 @@ export function OperatorPlansSection() {
           </Field>
           <Field>
             <FieldLabel htmlFor="plan-ai">
-              AI tokens / month (optional)
+              AI spend / month USD (optional)
             </FieldLabel>
             <Input
               id="plan-ai"
-              inputMode="numeric"
+              inputMode="decimal"
               value={newAi}
               onChange={(e) => setNewAi(e.target.value)}
-              placeholder="Unlimited"
+              placeholder="e.g. 20"
             />
+            <FieldDescription>
+              Monthly platform AI credit at model API rates (stored as cents).
+            </FieldDescription>
           </Field>
           <Button
             type="button"

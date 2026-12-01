@@ -194,8 +194,10 @@ Agents must never promote tickets to `done/` themselves.
 174. Org full-text search (db-store FTS) — **done**
 175. Observability (OTEL traces + AI eval logs) — **done**
 176. Ticket reconciliation: promote covered in-progress → done — **done** (124, 125, 140, 150, 152, 161, 174, 175 → `done/`)
+177. Plans comparison matrix (Settings → Plan feature×plan table)
+178. Platform AI limits as USD spend credits (`aiSpendCentsPerMonth`)
 
-**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**. `in-progress/` — _(empty)_
+**Open:** `todo/` — **29**, **30**, **65**, **70**, **88**–**92**, **115**–**120**, **126**, **153**, **162**–**172**. `in-progress/` — **177**, **178**.
 
 **Event bus / tech debt (audit):** **141**–**146** done (reconciled in **151**).
 

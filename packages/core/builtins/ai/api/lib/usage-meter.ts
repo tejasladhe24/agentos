@@ -6,10 +6,13 @@
 import { dbStore, resolveDbStoreApiBase } from '@agentos/core/api/store';
 
 import {
+  METER_AI_ORG_SPEND_CENTS,
   METER_AI_ORG_TOKENS,
+  METER_AI_PLATFORM_SPEND_CENTS,
   METER_AI_PLATFORM_TOKENS,
   USAGE_COUNTERS_COLLECTION,
 } from './constants';
+import { usageSpendCents } from './model-pricing';
 import type { AiUsageEvent, AiUsageRecorder } from './usage-attribution';
 
 type EnvMap = Record<string, string | undefined>;
@@ -63,6 +66,14 @@ export function meterForSource(
   source: AiUsageEvent['source'],
 ): typeof METER_AI_PLATFORM_TOKENS | typeof METER_AI_ORG_TOKENS {
   return source === 'org' ? METER_AI_ORG_TOKENS : METER_AI_PLATFORM_TOKENS;
+}
+
+export function spendMeterForSource(
+  source: AiUsageEvent['source'],
+): typeof METER_AI_PLATFORM_SPEND_CENTS | typeof METER_AI_ORG_SPEND_CENTS {
+  return source === 'org'
+    ? METER_AI_ORG_SPEND_CENTS
+    : METER_AI_PLATFORM_SPEND_CENTS;
 }
 
 export function createMemoryUsageCountersStore(): UsageCountersStore {
@@ -204,14 +215,26 @@ export function createMeterUsageRecorder(
   return async (event) => {
     if (!event.orgId || event.provider === 'mock') return;
     const units = usageUnits(event);
-    if (units <= 0) return;
+    const cents = usageSpendCents(event);
+    if (units <= 0 && cents <= 0) return;
+    const period = periodOf();
     try {
-      await store.increment(
-        event.orgId,
-        periodOf(),
-        meterForSource(event.source),
-        units,
-      );
+      if (units > 0) {
+        await store.increment(
+          event.orgId,
+          period,
+          meterForSource(event.source),
+          units,
+        );
+      }
+      if (cents > 0) {
+        await store.increment(
+          event.orgId,
+          period,
+          spendMeterForSource(event.source),
+          cents,
+        );
+      }
     } catch {
       // metering must never fail the AI call
     }

@@ -4,6 +4,13 @@ import {
   type PlansStore,
   type PlanLimits,
 } from '@agentos/core/plans';
+import {
+  createDbUsageCountersStore,
+  getOrgUsage,
+  METER_AI_PLATFORM_SPEND_CENTS,
+  METER_STORAGE_PLATFORM_BYTES,
+  usagePeriodUtc,
+} from '@agentos/core/usage';
 
 export type PlansHandlerContext = {
   store: PlansStore;
@@ -15,6 +22,16 @@ export type PlansHandlerContext = {
     orgId?: string;
   }>;
   resolveOrgId?: (request: Request) => Promise<string | undefined>;
+  /** Optional override for tests — member count for seatsUsed. */
+  countOrgMembers?: (
+    request: Request,
+    orgId: string,
+  ) => Promise<number | undefined>;
+  /** Optional override for tests — usage snapshot. */
+  loadOrgUsage?: (orgId: string) => Promise<{
+    storageBytesUsed: number;
+    aiSpendCentsUsed: number;
+  }>;
 };
 
 function json(data: unknown, init: ResponseInit = {}): Response {
@@ -45,13 +62,59 @@ function parseLimits(raw: unknown): PlanLimits | undefined {
   const limits: PlanLimits = {};
   if (typeof o.seats === 'number') limits.seats = o.seats;
   if (typeof o.storageBytes === 'number') limits.storageBytes = o.storageBytes;
-  if (typeof o.aiTokensPerMonth === 'number') {
-    limits.aiTokensPerMonth = o.aiTokensPerMonth;
+  if (typeof o.aiSpendCentsPerMonth === 'number') {
+    limits.aiSpendCentsPerMonth = o.aiSpendCentsPerMonth;
   }
   if (typeof o.emailPerMonth === 'number')
     limits.emailPerMonth = o.emailPerMonth;
   if (typeof o.smsPerMonth === 'number') limits.smsPerMonth = o.smsPerMonth;
   return limits;
+}
+
+async function defaultCountOrgMembers(
+  request: Request,
+  orgId: string,
+): Promise<number | undefined> {
+  const cookie = request.headers.get('cookie');
+  if (!cookie) return undefined;
+  const authBase = (
+    Bun.env.AGENT_OS_AUTH_API_BASE ?? 'http://127.0.0.1:6110'
+  ).replace(/\/$/, '');
+  try {
+    const res = await fetch(`${authBase}/orgs/members`, {
+      headers: { cookie },
+    });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as {
+      members?: unknown[];
+      orgId?: string;
+    };
+    if (Array.isArray(body.members)) {
+      if (body.orgId && body.orgId !== orgId) return undefined;
+      return body.members.length;
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function defaultLoadOrgUsage(orgId: string): Promise<{
+  storageBytesUsed: number;
+  aiSpendCentsUsed: number;
+}> {
+  try {
+    const counters = createDbUsageCountersStore();
+    const rows = await getOrgUsage(counters, orgId, usagePeriodUtc());
+    return {
+      storageBytesUsed:
+        rows.find((r) => r.meter === METER_STORAGE_PLATFORM_BYTES)?.value ?? 0,
+      aiSpendCentsUsed:
+        rows.find((r) => r.meter === METER_AI_PLATFORM_SPEND_CENTS)?.value ?? 0,
+    };
+  } catch {
+    return { storageBytesUsed: 0, aiSpendCentsUsed: 0 };
+  }
 }
 
 export async function handlePlansRequest(
@@ -95,6 +158,36 @@ export async function handlePlansRequest(
       },
       plan: plan ?? (await ctx.store.ensureDefaultPlan()),
       plansDisabled: ctx.plansDisabled,
+    });
+  }
+
+  if (method === 'GET' && path === '/comparison') {
+    const orgId =
+      (await ctx.resolveOrgId?.(request)) ||
+      (await ctx.checkOrgAdmin?.(request))?.orgId;
+    if (!orgId) return json({ error: 'unauthenticated' }, { status: 401 });
+
+    const assignment = await ctx.store.getOrgPlan(orgId);
+    const currentPlanId = assignment?.planId ?? DEFAULT_PLAN_ID;
+    const plans = await ctx.store.listPlans();
+    const countMembers = ctx.countOrgMembers ?? defaultCountOrgMembers;
+    const loadUsage = ctx.loadOrgUsage ?? defaultLoadOrgUsage;
+    const [seatsUsed, usage] = await Promise.all([
+      countMembers(request, orgId),
+      loadUsage(orgId),
+    ]);
+
+    return json({
+      orgId,
+      currentPlanId,
+      plansDisabled: ctx.plansDisabled,
+      plans,
+      usage: {
+        seatsUsed: seatsUsed ?? 0,
+        storageBytesUsed: usage.storageBytesUsed,
+        aiSpendCentsUsed: usage.aiSpendCentsUsed,
+        period: usagePeriodUtc(),
+      },
     });
   }
 

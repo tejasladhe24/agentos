@@ -35,12 +35,12 @@ Same pattern for `chat`, `embed`, `generateImage`. Under `agentos dev`, `AGENT_O
 
 ## Usage (tickets 124 / 125)
 
-| Piece | Behavior                                                                                      |
-| ----- | --------------------------------------------------------------------------------------------- |
-| Audit | `ai.usage` entries (org Activity)                                                             |
-| Meter | Tenant `usage_counters` — `ai.platform.tokens` / `ai.org.tokens` per UTC month                |
-| Gate  | Plan `aiTokensPerMonth` on platform calls → `usage_limit_reached` (off when `orgs: 'single'`) |
-| Views | `GET /api/ext/ai/usage`, operator `/usage/all` + `/usage/export`                              |
+| Piece | Behavior                                                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Audit | `ai.usage` entries (org Activity)                                                                                                 |
+| Meter | Tenant `usage_counters` — `ai.platform.tokens` / `ai.org.tokens` per UTC month                                                    |
+| Gate  | Plan `aiSpendCentsPerMonth` on platform calls (USD credit at model API rates) → `usage_limit_reached` (off when `orgs: 'single'`) |
+| Views | `GET /api/ext/ai/usage`, operator `/usage/all` + `/usage/export`                                                                  |
 
 BYOK (`source: org`) is recorded on `ai.org.tokens` and is **never** blocked by the platform usage gate.
 

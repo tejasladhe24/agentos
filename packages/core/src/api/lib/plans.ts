@@ -11,7 +11,8 @@ export function resolvePlansApiBase(env: EnvMap = Bun.env): string {
 export type PlanLimits = {
   seats?: number;
   storageBytes?: number;
-  aiTokensPerMonth?: number;
+  /** Monthly platform AI credit in USD cents (ticket 178). */
+  aiSpendCentsPerMonth?: number;
   emailPerMonth?: number;
   smsPerMonth?: number;
 };
@@ -49,6 +50,22 @@ export async function getMyPlan(env?: EnvMap): Promise<{
 }> {
   const base = resolvePlansApiBase(env ?? Bun.env);
   return getJson(`${base}/me`, 'plans me');
+}
+
+export async function getPlanComparison(env?: EnvMap): Promise<{
+  orgId: string;
+  currentPlanId: string;
+  plansDisabled: boolean;
+  plans: Plan[];
+  usage: {
+    seatsUsed: number;
+    storageBytesUsed: number;
+    aiSpendCentsUsed: number;
+    period: string;
+  };
+}> {
+  const base = resolvePlansApiBase(env ?? Bun.env);
+  return getJson(`${base}/comparison`, 'plans comparison');
 }
 
 export async function createPlan(

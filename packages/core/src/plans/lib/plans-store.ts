@@ -48,9 +48,10 @@ function parseLimits(raw: unknown): PlanLimits {
   const limits: PlanLimits = {};
   if (typeof o.seats === 'number') limits.seats = o.seats;
   if (typeof o.storageBytes === 'number') limits.storageBytes = o.storageBytes;
-  if (typeof o.aiTokensPerMonth === 'number') {
-    limits.aiTokensPerMonth = o.aiTokensPerMonth;
+  if (typeof o.aiSpendCentsPerMonth === 'number') {
+    limits.aiSpendCentsPerMonth = o.aiSpendCentsPerMonth;
   }
+  // Legacy token quota (pre-178): drop on read; do not invent a cents mapping.
   if (typeof o.emailPerMonth === 'number')
     limits.emailPerMonth = o.emailPerMonth;
   if (typeof o.smsPerMonth === 'number') limits.smsPerMonth = o.smsPerMonth;

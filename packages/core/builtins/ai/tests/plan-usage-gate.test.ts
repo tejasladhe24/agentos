@@ -2,24 +2,24 @@ import { describe, expect, test } from 'bun:test';
 
 import { createMemoryPlansStore } from '@agentos/core/plans';
 
-import { METER_AI_PLATFORM_TOKENS } from '../api/lib/constants';
+import { METER_AI_PLATFORM_SPEND_CENTS } from '../api/lib/constants';
 import { createPlanUsageGate } from '../api/lib/plan-usage-gate';
 import { createMemoryUsageCountersStore } from '../api/lib/usage-meter';
 
 describe('createPlanUsageGate', () => {
-  test('blocks when platform tokens exceed aiTokensPerMonth', async () => {
+  test('blocks when platform spend exceeds aiSpendCentsPerMonth', async () => {
     const plans = createMemoryPlansStore();
     const plan = await plans.createPlan({
       id: 'ai-tiny',
       name: 'AI Tiny',
-      limits: { aiTokensPerMonth: 100 },
+      limits: { aiSpendCentsPerMonth: 100 },
     });
     await plans.assignOrgPlan('org-ai', { planId: plan.id });
     const counters = createMemoryUsageCountersStore();
     await counters.increment(
       'org-ai',
       '2026-11',
-      METER_AI_PLATFORM_TOKENS,
+      METER_AI_PLATFORM_SPEND_CENTS,
       100,
     );
 
@@ -40,6 +40,7 @@ describe('createPlanUsageGate', () => {
     if (!result.ok) {
       expect(result.error).toBe('usage_limit_reached');
       expect(result.limit).toBe(100);
+      expect(result.meter).toBe(METER_AI_PLATFORM_SPEND_CENTS);
     }
   });
 
@@ -48,14 +49,14 @@ describe('createPlanUsageGate', () => {
     const plan = await plans.createPlan({
       id: 'ai-soft',
       name: 'AI Soft',
-      limits: { aiTokensPerMonth: 100 },
+      limits: { aiSpendCentsPerMonth: 100 },
     });
     await plans.assignOrgPlan('org-soft', { planId: plan.id });
     const counters = createMemoryUsageCountersStore();
     await counters.increment(
       'org-soft',
       '2026-11',
-      METER_AI_PLATFORM_TOKENS,
+      METER_AI_PLATFORM_SPEND_CENTS,
       80,
     );
 
@@ -93,26 +94,28 @@ describe('createPlanUsageGate', () => {
     const plan = await plans.createPlan({
       id: 'ai-off',
       name: 'AI Off',
-      limits: { aiTokensPerMonth: 1 },
+      limits: { aiSpendCentsPerMonth: 1 },
     });
     await plans.assignOrgPlan('org-off', { planId: plan.id });
     const counters = createMemoryUsageCountersStore();
     await counters.increment(
       'org-off',
       '2026-11',
-      METER_AI_PLATFORM_TOKENS,
+      METER_AI_PLATFORM_SPEND_CENTS,
       50,
     );
+
     const gate = createPlanUsageGate({
       counters,
       plans,
       limitsDisabled: true,
       period: () => '2026-11',
     });
+
     const result = await gate({
       orgId: 'org-off',
       source: 'platform',
-      operation: 'embed',
+      operation: 'generate-text',
     });
     expect(result.ok).toBe(true);
   });

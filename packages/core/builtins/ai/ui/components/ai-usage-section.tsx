@@ -22,6 +22,8 @@ type UsageResponse = {
   limit: number | null;
   platformTokens: number;
   orgTokens: number;
+  platformSpendCents: number;
+  orgSpendCents: number;
 };
 
 type AllUsageResponse = {
@@ -33,8 +35,14 @@ type AllUsageResponse = {
     limit: number | null;
     platformTokens: number;
     orgTokens: number;
+    platformSpendCents: number;
+    orgSpendCents: number;
   }>;
 };
+
+function formatUsdCents(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
 
 export function AiOrgUsageSection() {
   const hostJson = useHostJson();
@@ -82,18 +90,21 @@ export function AiOrgUsageSection() {
               : null}
           </FieldDescription>
           <Field>
-            <FieldLabel>Platform AI tokens</FieldLabel>
+            <FieldLabel>Platform AI spend</FieldLabel>
             <FieldDescription>
-              {data.platformTokens.toLocaleString()}
+              {formatUsdCents(data.platformSpendCents ?? 0)}
               {typeof data.limit === 'number'
-                ? ` / ${data.limit.toLocaleString()}`
+                ? ` / ${formatUsdCents(data.limit)}`
                 : ' (no plan limit)'}
+              {' · '}
+              {data.platformTokens.toLocaleString()} tokens
             </FieldDescription>
           </Field>
           <Field>
-            <FieldLabel>Org BYOK tokens</FieldLabel>
+            <FieldLabel>Org BYOK spend</FieldLabel>
             <FieldDescription>
-              {data.orgTokens.toLocaleString()} (not limited by platform)
+              {formatUsdCents(data.orgSpendCents ?? 0)} ·{' '}
+              {data.orgTokens.toLocaleString()} tokens (not limited by platform)
             </FieldDescription>
           </Field>
         </FieldGroup>
@@ -179,11 +190,9 @@ export function AiOperatorUsageSection() {
                 </FieldLabel>
                 <FieldDescription>
                   Plan {row.planId} · platform{' '}
-                  {row.platformTokens.toLocaleString()}
-                  {row.limit != null
-                    ? ` / ${row.limit.toLocaleString()}`
-                    : ''}{' '}
-                  · BYOK {row.orgTokens.toLocaleString()}
+                  {formatUsdCents(row.platformSpendCents ?? 0)}
+                  {row.limit != null ? ` / ${formatUsdCents(row.limit)}` : ''} ·
+                  BYOK {formatUsdCents(row.orgSpendCents ?? 0)}
                 </FieldDescription>
               </Field>
             ))
