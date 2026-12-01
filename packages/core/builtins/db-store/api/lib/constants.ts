@@ -50,6 +50,12 @@ export const PLATFORM_COLLECTIONS = new Set([
   /** Operator plans + per-org plan assignment (ticket 124). */
   'agentos_plans',
   'agentos_org_plans',
+  /** Platform control plane: clients, projects, environments (tickets 181, 194). */
+  'agentos_clients',
+  'agentos_projects',
+  'agentos_project_environments',
+  /** Encrypted BYO database connection strings. Never returned by any API. */
+  'agentos_project_connections',
   RETENTION_POLICIES_COLLECTION,
   ORG_RETENTION_COLLECTION,
 ]);

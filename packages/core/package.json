@@ -36,6 +36,7 @@
     ],
     "./config": "./src/config/index.ts",
     "./plans": "./src/plans/index.ts",
+    "./platform": "./src/platform/index.ts",
     "./usage": "./src/usage/index.ts",
     "./observability": "./src/observability/index.ts",
     "./gateway": "./src/gateway/index.ts",
@@ -75,6 +76,7 @@
     "vector-store:dev": "bun ./builtins/vector-store/api/server.ts",
     "inbound-email:dev": "bun ./builtins/inbound-email/api/server.ts",
     "functions:dev": "bun ./builtins/functions/api/server.ts",
+    "platform:dev": "bun ./builtins/platform/api/server.ts",
     "clean": "rm -rf dist node_modules .turbo .venv __pycache__ .pytest_cache *.egg-info .ruff_cache .mypy_cache *.tsbuildinfo"
   },
   "dependencies": {

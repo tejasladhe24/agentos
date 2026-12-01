@@ -1,6 +1,6 @@
 # 194 — Project environments (development / release-candidate / production)
 
-**Status:** todo  
+**Status:** in-progress (as-built notes below)  
 **Epic:** [179](./179-epic-agencyos-console-platform.md)  
 **Phase:** 1–4 (model with **181**; deploy targeting with **188**)  
 **Depends on:** **181** (Project entity), ADR [008](../../docs/adr/008-client-project-tenant-capability.md)
@@ -22,7 +22,7 @@ Clients may add more later; these three are the platform default.
 1. **Data model** — `Environment` under Project: `id`, `projectId`, `slug` (`development` \| `release-candidate` \| `production` \| custom), `url?`, `status`, secrets/refs, createdAt
 2. **Defaults** — project create always inserts the three default envs (idempotent)
 3. **APIs** — list/get environments; optional create custom env; cannot delete the three defaults (or soft-archive only with guardrails)
-4. **Isolation** — env-scoped: config/secrets, deploy target, upstream registry tip, usage attribution where applicable (tenant data policy documented — shared DB with env prefix vs separate DB is an implement decision; document as-built)
+4. **Isolation** — env-scoped: config/secrets, deploy target, upstream registry tip, usage attribution where applicable. **As built:** each environment inherits the project's BYO database by default. An environment can set its own `databaseUrl` (for example, a separate production DB). The URL is encrypted in the platform vault and referenced by `databaseConnectionRef`. Rotating or clearing it removes the old vault entry. Deploy targets and upstream registry are not built yet (**186**–**188**).
 5. **Link / CLI** — project link can select env (default `development`); `agencyos deploy --env release-candidate|production`
 6. **Console UI** (stub OK if **182** exists) — Environments tab per project
 7. **Docs** — update restructure plan + ADR 008 glossary row for Environment; contrast with local Docker
@@ -34,11 +34,11 @@ Clients may add more later; these three are the platform default.
 
 ## Done when
 
-- [ ] New project always has the three default environments
-- [ ] APIs + tests; defaults cannot be hard-deleted
-- [ ] Link/deploy can target an env
-- [ ] Docs/ADR updated
-- [ ] `bun run ci` green
+- [x] New project always has the three default environments
+- [x] APIs + tests; defaults cannot be hard-deleted
+- [ ] Link/deploy can target an env (blocked on **186**–**188**)
+- [x] Docs/ADR updated
+- [x] `bun run ci` green
 
 ## Verify
 
