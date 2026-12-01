@@ -30,7 +30,7 @@ export type MeterGateResult =
 
 export type PlanMeterKey = keyof Pick<
   PlanLimits,
-  'emailPerMonth' | 'smsPerMonth' | 'storageBytes' | 'aiTokensPerMonth'
+  'emailPerMonth' | 'smsPerMonth' | 'storageBytes' | 'aiSpendCentsPerMonth'
 >;
 
 export async function resolveUsageLimitsDisabled(

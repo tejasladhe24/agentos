@@ -1,5 +1,5 @@
 /**
- * Plan-backed platform AI usage gate (ticket 125).
+ * Plan-backed platform AI usage gate (tickets 125 / 178).
  */
 
 import { notify } from '@agentos/core/api/notifications';
@@ -7,7 +7,7 @@ import { publish } from '@agentos/core/api/events';
 import { createDbPlansStore, type PlansStore } from '@agentos/core/plans';
 import { loadAgentosConfig } from '@agentos/core/config';
 
-import { METER_AI_PLATFORM_TOKENS } from './constants';
+import { METER_AI_PLATFORM_SPEND_CENTS } from './constants';
 import {
   USAGE_LIMIT_REACHED_MESSAGE,
   type AiUsageGate,
@@ -54,6 +54,10 @@ export async function resolveAiLimitsDisabled(
   }
 }
 
+function formatUsdCents(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
 export async function defaultSoftLimitNotify(input: {
   orgId: string;
   used: number;
@@ -67,7 +71,7 @@ export async function defaultSoftLimitNotify(input: {
         type: 'warning',
         extensionId: 'ai',
         orgId: input.orgId,
-        message: `Platform AI usage is at ${Math.round((input.used / input.limit) * 100)}% of this month's plan limit (${input.used.toLocaleString()} / ${input.limit.toLocaleString()} tokens for ${input.period}). Add an org AI key or upgrade the plan.`,
+        message: `Platform AI usage is at ${Math.round((input.used / input.limit) * 100)}% of this month's plan credit (${formatUsdCents(input.used)} / ${formatUsdCents(input.limit)} for ${input.period}). Add an org AI key or upgrade the plan.`,
       },
       undefined,
       { orgId: input.orgId },
@@ -97,7 +101,7 @@ export async function defaultLimitReachedEvent(input: {
 }
 
 /**
- * Gate platform AI against `plan.limits.aiTokensPerMonth` for the current UTC month.
+ * Gate platform AI against `plan.limits.aiSpendCentsPerMonth` for the UTC month.
  * BYOK is never checked here (caller skips when source !== platform).
  */
 export function createPlanUsageGate(
@@ -119,7 +123,7 @@ export function createPlanUsageGate(
       const plan = assignment
         ? await plans.getPlan(assignment.planId)
         : undefined;
-      limit = plan?.limits.aiTokensPerMonth;
+      limit = plan?.limits.aiSpendCentsPerMonth;
     } catch {
       return { ok: true };
     }
@@ -129,7 +133,8 @@ export function createPlanUsageGate(
     let used = 0;
     try {
       const rows = await getOrgUsage(options.counters, input.orgId, period);
-      used = rows.find((r) => r.meter === METER_AI_PLATFORM_TOKENS)?.value ?? 0;
+      used =
+        rows.find((r) => r.meter === METER_AI_PLATFORM_SPEND_CENTS)?.value ?? 0;
     } catch {
       return { ok: true };
     }
@@ -139,13 +144,13 @@ export function createPlanUsageGate(
         orgId: input.orgId,
         used,
         limit,
-        meter: METER_AI_PLATFORM_TOKENS,
+        meter: METER_AI_PLATFORM_SPEND_CENTS,
       });
       return {
         ok: false,
         error: 'usage_limit_reached',
         message: USAGE_LIMIT_REACHED_MESSAGE,
-        meter: METER_AI_PLATFORM_TOKENS,
+        meter: METER_AI_PLATFORM_SPEND_CENTS,
         limit,
         used,
       };

@@ -1,8 +1,9 @@
-/** Plan limits — AI/email/SMS enforced in ticket 125; seats/storage in 124. */
+/** Plan limits — AI/email/SMS enforced in ticket 125/178; seats/storage in 124. */
 export type PlanLimits = {
   seats?: number;
   storageBytes?: number;
-  aiTokensPerMonth?: number;
+  /** Monthly platform AI credit in USD cents (ticket 178). */
+  aiSpendCentsPerMonth?: number;
   emailPerMonth?: number;
   smsPerMonth?: number;
 };

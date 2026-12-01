@@ -9,7 +9,9 @@ import {
   type AiUsageGate,
 } from '../api/lib/usage-attribution';
 import {
+  METER_AI_ORG_SPEND_CENTS,
   METER_AI_ORG_TOKENS,
+  METER_AI_PLATFORM_SPEND_CENTS,
   METER_AI_PLATFORM_TOKENS,
 } from '../api/lib/constants';
 import {
@@ -96,18 +98,28 @@ describe('createMeterUsageRecorder + memory store', () => {
     });
 
     const rows = await getOrgUsage(store, 'org-a', period);
-    expect(rows).toEqual([
-      expect.objectContaining({
-        meter: METER_AI_ORG_TOKENS,
-        value: 5,
-        period,
-      }),
-      expect.objectContaining({
-        meter: METER_AI_PLATFORM_TOKENS,
-        value: 10,
-        period,
-      }),
-    ]);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          meter: METER_AI_ORG_TOKENS,
+          value: 5,
+          period,
+        }),
+        expect.objectContaining({
+          meter: METER_AI_ORG_SPEND_CENTS,
+          period,
+        }),
+        expect.objectContaining({
+          meter: METER_AI_PLATFORM_TOKENS,
+          value: 10,
+          period,
+        }),
+        expect.objectContaining({
+          meter: METER_AI_PLATFORM_SPEND_CENTS,
+          period,
+        }),
+      ]),
+    );
   });
 
   test('composeUsageRecorders runs every recorder', async () => {
@@ -130,12 +142,18 @@ describe('createMeterUsageRecorder + memory store', () => {
     };
     await record(event);
     expect(seen).toEqual([event]);
-    expect(await getOrgUsage(store, 'org-b', period)).toEqual([
-      expect.objectContaining({
-        meter: METER_AI_PLATFORM_TOKENS,
-        value: 4,
-      }),
-    ]);
+    const rows = await getOrgUsage(store, 'org-b', period);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          meter: METER_AI_PLATFORM_TOKENS,
+          value: 4,
+        }),
+        expect.objectContaining({
+          meter: METER_AI_PLATFORM_SPEND_CENTS,
+        }),
+      ]),
+    );
   });
 });
 
@@ -246,11 +264,16 @@ describe('AI usage gate (ticket 125 foundation)', () => {
     await Bun.sleep(20);
     expect(events.length).toBe(1);
     expect(events[0]?.provider).toBe('openai');
-    expect(await getOrgUsage(store, 'org-c', period)).toEqual([
-      expect.objectContaining({
-        meter: METER_AI_PLATFORM_TOKENS,
-        value: 30,
-      }),
-    ]);
+    expect(await getOrgUsage(store, 'org-c', period)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          meter: METER_AI_PLATFORM_TOKENS,
+          value: 30,
+        }),
+        expect.objectContaining({
+          meter: METER_AI_PLATFORM_SPEND_CENTS,
+        }),
+      ]),
+    );
   });
 });
