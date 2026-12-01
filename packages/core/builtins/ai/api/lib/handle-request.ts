@@ -1,4 +1,9 @@
 import {
+  applyTraceResponseHeaders,
+  createTracer,
+  type Tracer,
+} from '@agentos/core/observability';
+import {
   embed,
   generateImage,
   generateText,
@@ -62,11 +67,16 @@ export type AiHandlerContext = {
   handleUsage?: (request: Request) => Promise<Response | null>;
 };
 
-function json(data: unknown, init: ResponseInit = {}): Response {
+function json(
+  data: unknown,
+  init: ResponseInit = {},
+  tracer?: Tracer,
+): Response {
   const headers = new Headers(init.headers);
   if (!headers.has('content-type')) {
     headers.set('content-type', 'application/json; charset=utf-8');
   }
+  if (tracer) applyTraceResponseHeaders(headers, tracer.context);
   return new Response(JSON.stringify(data), { ...init, headers });
 }
 
@@ -179,13 +189,20 @@ export async function handleAiRequest(
     return json({ error: 'not found' }, { status: 404 });
   }
 
+  const tracer = createTracer({
+    request,
+    attributes: {
+      'agentos.operation': operation,
+    },
+  });
+
   if (ctx.checkPermission) {
     const result = await ctx.checkPermission(request, PERMISSION_AI_USE);
     if (result === 'unauthenticated') {
-      return json({ error: 'unauthenticated' }, { status: 401 });
+      return json({ error: 'unauthenticated' }, { status: 401 }, tracer);
     }
     if (result === 'denied') {
-      return json({ error: 'forbidden' }, { status: 403 });
+      return json({ error: 'forbidden' }, { status: 403 }, tracer);
     }
   }
 
@@ -214,178 +231,201 @@ export async function handleAiRequest(
         .then(() => record(event))
         .catch(() => {});
     }
-    return json(data, { headers: { [AI_SOURCE_HEADER]: resolved.source } });
+    return json(
+      data,
+      { headers: { [AI_SOURCE_HEADER]: resolved.source } },
+      tracer,
+    );
   };
 
   try {
-    if (ctx.resolveModels) resolved = await ctx.resolveModels(request);
+    return await tracer.withSpan(
+      `ai.${operation}`,
+      {
+        'agentos.operation': operation,
+      },
+      async () => {
+        if (ctx.resolveModels) resolved = await ctx.resolveModels(request);
 
-    if (ctx.checkUsage && resolved.source === 'platform' && resolved.orgId) {
-      const gate = await ctx.checkUsage({
-        orgId: resolved.orgId,
-        source: resolved.source,
-        operation,
-      });
-      if (!gate.ok) {
-        return json(
-          {
-            error: gate.error,
-            message: gate.message || USAGE_LIMIT_REACHED_MESSAGE,
-            ...(gate.meter !== undefined ? { meter: gate.meter } : {}),
-            ...(gate.limit !== undefined ? { limit: gate.limit } : {}),
-            ...(gate.used !== undefined ? { used: gate.used } : {}),
-          },
-          {
-            status: 403,
-            headers: { [AI_SOURCE_HEADER]: resolved.source },
-          },
-        );
-      }
-    }
-
-    const { models } = resolved;
-    switch (path) {
-      case '/generate-text': {
-        const body = await readJsonBody(request);
-        const prompt = readPrompt(body);
-        if (!prompt) {
-          return json({ error: 'prompt required' }, { status: 400 });
-        }
-
-        const attachments = await resolveAttachments(
-          body?.files,
-          ctx.gatewayUrl,
-          fetchImpl,
-          attachmentAuth(request),
-        );
-        if (isResolveAttachmentsError(attachments)) {
-          return json(
-            { error: attachments.error },
-            { status: attachments.status },
-          );
-        }
-
-        const schema = readSchema(body);
-        const temperature =
-          typeof body?.temperature === 'number'
-            ? { temperature: body.temperature }
-            : {};
-        const maxTokens =
-          typeof body?.maxTokens === 'number'
-            ? { maxOutputTokens: body.maxTokens }
-            : {};
-        const content = buildUserContent(prompt, attachments);
-
-        if (schema) {
-          try {
-            const result = await generateText({
-              model: models.language,
-              messages: [{ role: 'user', content }],
-              output: Output.object({
-                schema: jsonSchema(schema),
-              }),
-              ...temperature,
-              ...maxTokens,
-            });
-            return respond({ object: result.output }, result.totalUsage);
-          } catch (error) {
-            if (NoObjectGeneratedError.isInstance(error)) {
-              return json(
-                {
-                  error: 'structured output validation failed',
-                  cause:
-                    error.cause instanceof Error
-                      ? error.cause.message
-                      : String(error.cause ?? error.message),
-                },
-                { status: 400 },
-              );
-            }
-            throw error;
+        if (
+          ctx.checkUsage &&
+          resolved.source === 'platform' &&
+          resolved.orgId
+        ) {
+          const gate = await ctx.checkUsage({
+            orgId: resolved.orgId,
+            source: resolved.source,
+            operation,
+          });
+          if (!gate.ok) {
+            return json(
+              {
+                error: gate.error,
+                message: gate.message || USAGE_LIMIT_REACHED_MESSAGE,
+                ...(gate.meter !== undefined ? { meter: gate.meter } : {}),
+                ...(gate.limit !== undefined ? { limit: gate.limit } : {}),
+                ...(gate.used !== undefined ? { used: gate.used } : {}),
+              },
+              {
+                status: 403,
+                headers: { [AI_SOURCE_HEADER]: resolved.source },
+              },
+              tracer,
+            );
           }
         }
 
-        const result = await generateText({
-          model: models.language,
-          ...(typeof content === 'string'
-            ? { prompt: content }
-            : { messages: [{ role: 'user', content }] }),
-          ...temperature,
-          ...maxTokens,
-        });
-        return respond({ text: result.text }, result.totalUsage);
-      }
-      case '/generate-image': {
-        const body = await readJsonBody(request);
-        const prompt = readPrompt(body);
-        if (!prompt) {
-          return json({ error: 'prompt required' }, { status: 400 });
+        const { models } = resolved;
+        switch (path) {
+          case '/generate-text': {
+            const body = await readJsonBody(request);
+            const prompt = readPrompt(body);
+            if (!prompt) {
+              return json({ error: 'prompt required' }, { status: 400 });
+            }
+
+            const attachments = await resolveAttachments(
+              body?.files,
+              ctx.gatewayUrl,
+              fetchImpl,
+              attachmentAuth(request),
+            );
+            if (isResolveAttachmentsError(attachments)) {
+              return json(
+                { error: attachments.error },
+                { status: attachments.status },
+              );
+            }
+
+            const schema = readSchema(body);
+            const temperature =
+              typeof body?.temperature === 'number'
+                ? { temperature: body.temperature }
+                : {};
+            const maxTokens =
+              typeof body?.maxTokens === 'number'
+                ? { maxOutputTokens: body.maxTokens }
+                : {};
+            const content = buildUserContent(prompt, attachments);
+
+            if (schema) {
+              try {
+                const result = await generateText({
+                  model: models.language,
+                  messages: [{ role: 'user', content }],
+                  output: Output.object({
+                    schema: jsonSchema(schema),
+                  }),
+                  ...temperature,
+                  ...maxTokens,
+                });
+                return respond({ object: result.output }, result.totalUsage);
+              } catch (error) {
+                if (NoObjectGeneratedError.isInstance(error)) {
+                  return json(
+                    {
+                      error: 'structured output validation failed',
+                      cause:
+                        error.cause instanceof Error
+                          ? error.cause.message
+                          : String(error.cause ?? error.message),
+                    },
+                    { status: 400 },
+                  );
+                }
+                throw error;
+              }
+            }
+
+            const result = await generateText({
+              model: models.language,
+              ...(typeof content === 'string'
+                ? { prompt: content }
+                : { messages: [{ role: 'user', content }] }),
+              ...temperature,
+              ...maxTokens,
+            });
+            return respond({ text: result.text }, result.totalUsage);
+          }
+          case '/generate-image': {
+            const body = await readJsonBody(request);
+            const prompt = readPrompt(body);
+            if (!prompt) {
+              return json({ error: 'prompt required' }, { status: 400 });
+            }
+            const result = await generateImage({
+              model: requireImageModel(models),
+              prompt,
+            });
+            const first = result.images[0];
+            return respond({
+              stub: models.mode === 'mock',
+              mediaType: first?.mediaType ?? 'image/png',
+              base64: first
+                ? Buffer.from(first.uint8Array).toString('base64')
+                : null,
+            });
+          }
+          case '/embed': {
+            const body = await readJsonBody(request);
+            const value =
+              typeof body?.value === 'string'
+                ? body.value
+                : typeof body?.text === 'string'
+                  ? body.text
+                  : null;
+            if (!value) {
+              return json({ error: 'value required' }, { status: 400 });
+            }
+            const result = await embed({
+              model: requireEmbeddingModel(models),
+              value,
+            });
+            return respond(
+              { embedding: result.embedding, stub: models.mode === 'mock' },
+              result.usage,
+            );
+          }
+          case '/chat': {
+            const body = await readJsonBody(request);
+            const prompt = readPrompt(body);
+            if (!prompt) {
+              return json({ error: 'prompt required' }, { status: 400 });
+            }
+            const registry =
+              body?.registry &&
+              typeof body.registry === 'object' &&
+              !Array.isArray(body.registry)
+                ? (body.registry as Awaited<
+                    ReturnType<typeof fetchAgentRegistry>
+                  >)
+                : await fetchAgentRegistry(ctx.gatewayUrl, fetchImpl);
+            const result = await runChat({
+              prompt,
+              models,
+              gatewayUrl: ctx.gatewayUrl,
+              registry,
+              fetchImpl,
+            });
+            return respond(
+              { text: result.text, toolNames: result.toolNames },
+              result.usage,
+            );
+          }
+          default:
+            return json({ error: 'not found' }, { status: 404 }, tracer);
         }
-        const result = await generateImage({
-          model: requireImageModel(models),
-          prompt,
-        });
-        const first = result.images[0];
-        return respond({
-          stub: models.mode === 'mock',
-          mediaType: first?.mediaType ?? 'image/png',
-          base64: first
-            ? Buffer.from(first.uint8Array).toString('base64')
-            : null,
-        });
-      }
-      case '/embed': {
-        const body = await readJsonBody(request);
-        const value =
-          typeof body?.value === 'string'
-            ? body.value
-            : typeof body?.text === 'string'
-              ? body.text
-              : null;
-        if (!value) {
-          return json({ error: 'value required' }, { status: 400 });
-        }
-        const result = await embed({
-          model: requireEmbeddingModel(models),
-          value,
-        });
-        return respond(
-          { embedding: result.embedding, stub: models.mode === 'mock' },
-          result.usage,
-        );
-      }
-      case '/chat': {
-        const body = await readJsonBody(request);
-        const prompt = readPrompt(body);
-        if (!prompt) {
-          return json({ error: 'prompt required' }, { status: 400 });
-        }
-        const registry =
-          body?.registry &&
-          typeof body.registry === 'object' &&
-          !Array.isArray(body.registry)
-            ? (body.registry as Awaited<ReturnType<typeof fetchAgentRegistry>>)
-            : await fetchAgentRegistry(ctx.gatewayUrl, fetchImpl);
-        const result = await runChat({
-          prompt,
-          models,
-          gatewayUrl: ctx.gatewayUrl,
-          registry,
-          fetchImpl,
-        });
-        return respond(
-          { text: result.text, toolNames: result.toolNames },
-          result.usage,
-        );
-      }
-      default:
-        return json({ error: 'not found' }, { status: 404 });
-    }
+      },
+    );
   } catch (error) {
     const { status, body } = aiErrorResponse(error, resolved.models.provider);
-    return json(body, {
-      status,
-      headers: { [AI_SOURCE_HEADER]: resolved.source },
-    });
+    return json(
+      body,
+      {
+        status,
+        headers: { [AI_SOURCE_HEADER]: resolved.source },
+      },
+      tracer,
+    );
   }
 }

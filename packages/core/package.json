@@ -37,6 +37,7 @@
     "./config": "./src/config/index.ts",
     "./plans": "./src/plans/index.ts",
     "./usage": "./src/usage/index.ts",
+    "./observability": "./src/observability/index.ts",
     "./gateway": "./src/gateway/index.ts",
     "./gateway/lib/*": [
       "./src/gateway/lib/*.ts",
